@@ -213,6 +213,8 @@ export function fretboard(marks, { from, to, label = 'Mástil', names = null, li
     const a = marks[i], c = marks[j];
     if (a && c) b += `<line x1="${x(a.f)}" y1="${y(a.s)}" x2="${x(c.f)}" y2="${y(c.s)}" stroke="${col || '#1b1b1f'}" stroke-width="2.4" stroke-dasharray="4 3" stroke-linecap="round"/>`;
   });
+  // la nota que suena (m.hot): un recuadro rojo alrededor, encima de su marca, sin taparla
+  const hot = marks.filter((m) => m.hot).map((m) => `<rect class="fb-hot" x="${x(m.f) - 17}" y="${y(m.s) - 17}" width="34" height="34" rx="7" fill="none" stroke="#E0283C" stroke-width="3"/>`).join('');
   marks.forEach((m) => {
     const col = m.color || '#1b1b1f';
     const t = String(m.label ?? '');
@@ -230,6 +232,7 @@ export function fretboard(marks, { from, to, label = 'Mástil', names = null, li
       ? `<circle cx="${x(m.f)}" cy="${y(m.s)}" r="12.5" fill="#fff" stroke="${col}" stroke-width="2.2"/>${t ? `<text x="${x(m.f)}" y="${y(m.s) + 4.2}" style="font-size:${fsz}px;font-weight:700;fill:${col}">${esc(t)}</text>` : ''}`
       : `<circle cx="${x(m.f)}" cy="${y(m.s)}" r="12.5" fill="${col}" ${m.dim ? 'opacity=".35"' : ''}/>${t ? `<text x="${x(m.f)}" y="${y(m.s) + 4.2}" style="font-size:${fsz}px;font-weight:700;fill:#fff">${esc(t)}</text>` : ''}`;
   });
+  b += hot;
   // tamaño real (1 unidad = 1 px como máximo): un mástil corto no se agranda y uno largo se achica parejo
   return svg(W, H, label, b, 'neck').replace('<svg ', `<svg style="max-width:${Math.round(W * 1.45)}px" `);
 }

@@ -278,3 +278,45 @@ details.ex-g { display: block; }
 .fb-neck { margin: 10px 0 2px; }
 .fb-neck .viz.neck { margin: 0; }
 .fb-neck figcaption, .neck-cap { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* ---------- v8: visor de figuras (visor.js) ---------- */
+figure[data-vzf] { position: relative; cursor: zoom-in; }
+.vz-img { position: relative; display: block; cursor: zoom-in; }
+.vz-open { position: absolute; top: 6px; right: 6px; z-index: 2; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: rgba(255,255,255,.94); color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .15s, color .15s; }
+.vz-open svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+figure[data-vzf]:hover > .vz-open, .vz-img:hover > .vz-open, .vz-open:focus-visible { opacity: 1; }
+.vz-open:hover { color: var(--ink); }
+@media (hover: none) { .vz-open { opacity: .9; width: 28px; height: 28px; top: 4px; right: 4px; } .vz-open svg { width: 16px; height: 16px; } }
+html.vz-on { overflow: hidden; }
+.vz { z-index: 55; }
+.vz .focus-body { padding: 18px 18px 12px; }
+/* el alto disponible se toma de la ventana: la grilla no le da un alto fijo a la figura */
+.vz .focus-body svg { max-width: none; max-height: calc((100dvh - 150px) * var(--fz)); }
+.vz .focus-body.is-img img { display: block; max-width: calc(100% * var(--fz)); max-height: calc((100dvh - 150px) * var(--fz)); width: auto; height: auto; box-shadow: 0 2px 14px rgba(0,0,0,.08); }
+.vz .focus-body.is-img.zoomed img { max-height: none; max-width: none; width: calc(100% * var(--fz)); }
+.vz .focus-body.zoomed { cursor: grab; }
+.vz-cap { display: flex; justify-content: center; min-height: 12px; padding: 0 16px max(14px, env(safe-area-inset-bottom)); font-size: 12.5px; color: var(--muted); }
+.vz-cap .pl-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; }
+.vz [hidden] { display: none !important; }
+@media (max-width: 760px) { .vz .focus-top { gap: 4px; } .vz .fz { display: none; } }
+@media print { .vz-open { display: none !important; } }
+
+/* ---------- v8: figuras de Información vistas en el lugar (preview.js) ---------- */
+.pv-btn .pv-chev { display: grid; place-items: center; color: #9a9aa4; transition: transform .2s var(--ease); }
+.pv-btn .pv-chev svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pv-btn[aria-expanded="true"] { border-color: var(--ink); }
+.pv-btn[aria-expanded="true"] .pv-chev { transform: rotate(180deg); }
+.pl-link.go small { font-size: 12px; font-weight: 500; color: var(--faint); }
+.pl-link.go > svg:last-child { width: 14px; height: 14px; color: #a4a4ad; }
+.pv-panel { margin: 10px 0 6px; padding: 14px 12px 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.pv-fig { margin: 0; text-align: center; }
+.pv-fig svg { display: block; width: 100%; max-width: 620px; height: auto; max-height: 80vh; margin: 0 auto; }
+.pv-fig figcaption { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+.pv-act { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.pv-act .plain { height: 36px; padding: 0 12px; font-size: 13.5px; color: var(--ink); text-decoration: none; }
+.pv-inline { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: #c9c2b6; text-underline-offset: 3px; }
+.pv-inline:hover, .pv-inline[aria-expanded="true"] { text-decoration-color: currentColor; }
+.pv-inline[aria-expanded="true"] { font-weight: 600; }
+#v-tecnica .pv-inline .pv-chev svg { width: 14px; height: 14px; }
+.vz-cap .pl-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.vz-cap .pl-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; }

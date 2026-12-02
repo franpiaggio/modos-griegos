@@ -6,6 +6,7 @@ import {
 } from './theory.js';
 import { steps, clock, stack, roleLegend, roleOf, ROLE } from './viz.js';
 import { sheetSvg, layoutLegend, boxOf } from './render.js';
+import { sheetOpts, chordLabel } from './info-sheet.js';
 import * as audio from './audio.js';
 import { pieceSvg, pngBlob, save, printPiece, zipAll, slug } from './export.js';
 import { $, store, prefs, onPrefs, toast, esc, setPref } from './ui.js';
@@ -17,8 +18,6 @@ let drawn = false;
 
 const ZOOMS = [0.5, 0.6, 0.75, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.5];
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII'];
-const CHORD_WORD = { mayor: 'mayor', menor: 'menor', dim: 'disminuido', aum: 'aumentado' };
-const chordLabel = (c) => CHORD_WORD[c.id] || c.sym;
 const SHORT = { mayor: 'Mayor', menor: 'Menor', dim: 'Dism.', aum: 'Aum.' };
 
 const q = new URLSearchParams(location.search);
@@ -51,27 +50,8 @@ let opts = null;
 let mounted = false;
 
 // ---------- dibujo ----------
-function title(meta, rn) {
-  if (state.kind === 'arpegio') return ['Arpegio', `${rn} ${chordLabel(meta)}`];
-  if (meta.fam === 'mayor') return ['Modo', meta.name];
-  if (meta.fam === 'penta') return meta.name.startsWith('Escala ') ? ['Escala', meta.name.slice(7)] : ['Escala', meta.name];
-  const isParent = FAMILIES.find((f) => f.id === meta.fam).parent === meta.id;
-  return [isParent ? 'Escala' : 'Modo', meta.name];
-}
 function compute() {
-  data = build(state.kind, state.root, state.type);
-  const meta = data.meta;
-  const n = prefs.notation;
-  const names = PREF.map((p, pc) => noteName(data.spelled.get(pc) || p, n));
-  const rn = noteName(data.root, n);
-  const tonicColor = prefs.tonic === 'color' ? meta.color : '#1E1E1E';
-  const display = state.kind === 'escala' ? (meta.name.startsWith('Escala ') ? `${meta.name} de ${rn}` : `${rn} ${meta.name}`) : `${rn} ${chordLabel(meta)}`;
-  opts = {
-    positions: data.positions, tonicPc: state.root, tonicColor, labelMode: prefs.labels, names, label: data.label,
-    showNeck: prefs.neck === 'on', title: title(meta, rn), rn, meta, display,
-    marks: new Map(data.marks.map((m) => [m.pc, m.color])),
-    legend: [{ color: tonicColor, text: `Tónica ${rn}` }, ...data.marks.map((m) => ({ color: m.color, text: m.root ? `${m.text} ${names[m.pc]}` : m.text }))],
-  };
+  ({ data, opts } = sheetOpts(state.kind, state.root, state.type));
 }
 function render() {
   compute();

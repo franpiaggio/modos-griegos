@@ -1,8 +1,8 @@
 // Capítulos y logros de la v8: el programa "Pilares" (seis pilares y el proyecto final).
-// Cada pilar se completa con su desafío (80 % o más). El Pilar 5 (técnica, en paralelo) y el proyecto final
-// se completan marcando como hechas todas sus tareas. Las actividades y ejercitaciones de los demás pilares
-// también se marcan, pero no frenan el avance: muestran el progreso de la práctica con la guitarra.
-import { store, prefs } from './ui.js';
+// Todos los pilares están abiertos desde el inicio. Cada uno se completa con su desafío (80 % o más); el Pilar 5
+// (técnica) y el proyecto final, marcando como hechas todas sus tareas. Las actividades y ejercitaciones de los
+// demás pilares también se marcan: muestran el progreso de la práctica con la guitarra.
+import { store } from './ui.js';
 import { SCALES, CHORDS } from './theory.js';
 import { PILARES, tasksOf } from './pilares.js';
 import { EXERCISES as TEC } from './tecnica-ejercicios.js';
@@ -43,19 +43,12 @@ export const chapterById = (id) => CHAPTERS.find((c) => c.id === id);
 
 // ---------------------------------------------------------------- progreso
 const done = () => store.get('cap.done', {});
-export const isFree = () => prefs.libre === 'on';
 export const isChapterDone = (id) => !!done()[id];
 export const chapterResult = (id) => done()[id] || null;
-// El Pilar 5 es paralelo: está abierto desde el inicio y no frena a los demás.
+// Orden del programa (el Pilar 5 corre en paralelo). Ya no bloquea: todos los pilares se leen desde el inicio.
 export const prevGate = (c) => [...CHAPTERS].slice(0, c.n - 1).reverse().find((x) => !x.parallel) || null;
 export const nextGate = (c) => (c.parallel ? null : CHAPTERS.slice(c.n).find((x) => !x.parallel) || null);
-export function isUnlocked(id) {
-  const c = chapterById(id);
-  if (!c) return false;
-  if (c.n === 1 || c.parallel || isFree()) return true;
-  const p = prevGate(c);
-  return !p || isChapterDone(p.id);
-}
+export const isUnlocked = (id) => !!chapterById(id);
 export const doneCount = () => CHAPTERS.filter((c) => isChapterDone(c.id)).length;
 export const nextChapter = () => CHAPTERS.find((c) => !c.parallel && !isChapterDone(c.id)) || CHAPTERS.find((c) => !isChapterDone(c.id)) || null;
 

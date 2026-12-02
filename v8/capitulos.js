@@ -1,15 +1,17 @@
-// Sección "Capítulos": el programa Pilares. Inicio con el progreso y los logros; cada pilar muestra su contenido
-// (texto del autor, figuras en el mástil, secuencias, actividades y hojas PDF) y cierra con el desafío.
-import { esc, ICON, toast, onPrefs, prefs } from './ui.js';
+// Sección "Capítulos": el programa Pilares. Inicio con el programa y los logros; cada pilar
+// muestra su contenido (texto del autor, figuras en el mástil, secuencias, actividades y hojas PDF) y cierra con el
+// desafío. Todos los pilares están abiertos: el desafío (o las tareas) marcan el pilar como completado.
+import { esc, ICON, onPrefs, prefs, store } from './ui.js';
 import { icon } from './icons.js';
 import { Session } from './teoria-engine.js';
 import { EXERCISES } from './teoria-gen.js';
 import {
-  CHAPTERS, chapterById, isUnlocked, isChapterDone, chapterResult, doneCount, nextChapter, LOGROS, earned,
-  recordChallenge, tries, PASS, isFree, prevGate, chapterTaskCount, taskTotal,
+  CHAPTERS, chapterById, isChapterDone, chapterResult, doneCount, LOGROS, earned,
+  recordChallenge, tries, PASS, chapterTaskCount, taskTotal,
 } from './logros.js';
-import { heroNeck, chapterIllus, TINT } from './illus.js';
+import { chapterIllus, TINT } from './illus.js';
 import { pilarHtml, bind as bindPilar } from './pilares-view.js';
+import { renderHoja, stopHoja } from './hoja.js';
 
 let root = null;
 let session = null;
@@ -26,71 +28,111 @@ export function mount(el) {
   onPrefs((k) => {
     if (document.body.dataset.sec !== 'capitulos') return;
     if (session) session.render(); else route(current, true);
-    if (k === 'libre') toast(prefs.libre === 'on' ? 'Todos los pilares abiertos' : 'Pilares en orden: cada desafío abre el siguiente');
   });
 }
-export function leave() { session = null; spy?.disconnect(); spy = null; }
+export function leave() { session = null; spy?.disconnect(); spy = null; stopHoja(); }
 
 export function route(sub, keepScroll = false) {
   current = sub || '';
   session = null;
-  const [id, mode] = current.split('/');
+  const [id, mode, ref] = current.split('/');
+  stopHoja();
+  spy?.disconnect();
+  // #/capitulos/p1/hoja/<id>: una hoja del autor para ver y escuchar
+  if (mode === 'hoja' && ref) { window.scrollTo(0, 0); return renderHoja(root, ref); }
   const c = chapterById(id);
   if (!c) return renderHome();
-  if (mode === 'desafio' && c.challenge && isUnlocked(c.id)) return renderChallenge(c);
+  if (mode === 'desafio' && c.challenge) return renderChallenge(c);
   const y = window.scrollY;
   renderChapter(c);
-  if (keepScroll) window.scrollTo(0, y);
-  // #/capitulos/p1/s3 abre directo en la sección 3; #/capitulos/p1/cierre, en el desafío
-  else if (/^s\d+$/.test(mode || '') || mode === 'cierre') requestAnimationFrame(() => goTo(mode === 'cierre' ? 'end' : Number(mode.slice(1)) - 1, false));
+  if (keepScroll) { window.scrollTo(0, y); return; }
+  // cada pilar abre arriba, o donde quedó la última vez; #/capitulos/p1/s3 abre en la sección 3 y
+  // #/capitulos/p1/cierre en el desafío
+  window.scrollTo(0, 0);
+  const at = /^s\d+$/.test(mode || '') ? Number(mode.slice(1)) - 1 : mode === 'cierre' ? 'end' : savedPos(c);
+  if (at === 'end' || at > 0) requestAnimationFrame(() => goTo(at, false));
 }
 
 // ---------------------------------------------------------------- piezas
-const state = (c) => (isChapterDone(c.id) ? 'done' : isUnlocked(c.id) ? 'open' : 'locked');
-const STATE_TXT = { done: 'Completado', open: 'Disponible', locked: 'Bloqueado' };
+// done: desafío superado (o todas las tareas, en el Pilar 5 y el proyecto final); doing: empezado; new: sin tocar
+const LAST = 'pl.last'; // última sección leída: { id, i }
+const POS = 'pl.pos'; // sección donde quedó cada pilar: { [id]: i } (i = cantidad de secciones: el cierre)
+const lastRead = () => store.get(LAST, null);
+const posOf = (c) => store.get(POS, {})[c.id] ?? null;
+const savedPos = (c) => { const i = posOf(c); return i == null ? 0 : i >= c.pl.secs.length ? 'end' : i; };
+function savePos(c, i) {
+  store.set(LAST, { id: c.id, i });
+  const all = store.get(POS, {});
+  all[c.id] = i;
+  store.set(POS, all);
+}
+// "vas por la sección 3" (o el nombre de la sección, si no tiene número)
+function atLabel(c) {
+  const i = posOf(c);
+  if (!i) return '';
+  if (i >= c.pl.secs.length) return `vas por ${endLabel(c).toLowerCase() === 'desafío' ? 'el desafío' : `la ${endLabel(c).toLowerCase()}`}`;
+  const sec = c.pl.secs[i];
+  return sec.n ? `vas por la sección ${sec.n}` : `vas por «${sec.title}»`;
+}
+const started = (c) => chapterTaskCount(c) > 0 || !!tries(c.id) || lastRead()?.id === c.id;
+const state = (c) => (isChapterDone(c.id) ? 'done' : started(c) ? 'doing' : 'new');
 function stateTag(c) {
-  const s = state(c);
+  if (!isChapterDone(c.id)) return '';
   const r = chapterResult(c.id);
-  const ic = s === 'done' ? icon('check') : s === 'locked' ? icon('lock') : '';
-  return `<span class="cap-state ${s}">${ic}<span class="st-t">${STATE_TXT[s]}${s === 'done' && r && !c.check ? ` · ${r.best}%` : ''}</span></span>`;
+  return `<span class="cap-state done">${icon('check')}<span class="st-t">Completado${r && !c.check ? ` · ${r.best}%` : ''}</span></span>`;
 }
 const kicker = (c) => (c.id === 'final' ? 'Cierre del programa' : `Pilar ${c.n} de 6`);
-function progressHtml() {
-  const n = doneCount();
-  return `<div class="cap-progress">
-    <div class="cp-text"><b>${n}</b> de ${CHAPTERS.length} completados${isFree() ? ' · <span class="cp-free">Todos abiertos</span>' : ''}</div>
-    <div class="cp-bar" role="progressbar" aria-label="Pilares completados" aria-valuemin="0" aria-valuemax="${CHAPTERS.length}" aria-valuenow="${n}"><span style="transform:scaleX(${n / CHAPTERS.length})"></span></div>
-  </div>`;
-}
 function logrosHtml() {
   const got = earned();
-  const n = LOGROS.filter((l) => got[l.id]).length;
-  return `<section class="cap-logros" aria-labelledby="logrosH">
-    <h2 id="logrosH">Logros <small>${n} de ${LOGROS.length}</small></h2>
-    <ul>${LOGROS.map((l) => `<li class="${got[l.id] ? 'got' : ''}" title="${esc(l.desc)}"><span class="lg-ico">${icon(got[l.id] ? 'trofeo' : 'lock')}</span><span><b>${l.title}</b><small>${l.desc}</small></span><span class="sr">${got[l.id] ? 'Conseguido' : 'Pendiente'}</span></li>`).join('')}</ul>
-  </section>`;
+  const have = LOGROS.filter((l) => got[l.id]);
+  return `<details class="cap-logros">
+    <summary><span class="lg-h">${icon('trofeo')}<b>Logros</b><small>${have.length} de ${LOGROS.length}</small></span>${have.length ? `<span class="lg-got">${have.slice(-3).map((l) => `<i>${esc(l.title)}</i>`).join('')}</span>` : '<span class="lg-got none">Se ganan con los desafíos y las actividades.</span>'}<span class="lg-chev">${ICON.next}</span></summary>
+    <ul>${LOGROS.map((l) => `<li class="${got[l.id] ? 'got' : ''}"><span class="lg-ico">${icon(got[l.id] ? 'trofeo' : 'lock')}</span><span><b>${l.title}</b><small>${l.desc}</small></span><span class="sr">${got[l.id] ? 'Conseguido' : 'Pendiente'}</span></li>`).join('')}</ul>
+  </details>`;
 }
-const taskLine = (c) => {
-  const t = taskTotal(c);
-  return t ? `<small class="cp-tasks">${chapterTaskCount(c)} de ${t} ${c.check ? 'tareas' : 'actividades'} hechas</small>` : '';
-};
+// Progreso de un pilar en la lista: completado, barra de actividades o qué tiene
+function metaHtml(c) {
+  const t = taskTotal(c), n = chapterTaskCount(c);
+  const r = chapterResult(c.id);
+  if (isChapterDone(c.id)) return `<span class="cp-meta ok">${icon('check')}Completado${r && !c.check ? ` · desafío ${r.best}%` : ''}</span>`;
+  const what = c.id === 'p5' ? 'ejercicios' : c.check ? 'tareas' : 'actividades';
+  const at = atLabel(c);
+  const atHtml = at ? `<span class="cp-at">${esc(at)}</span>` : '';
+  if (n) return `<span class="cp-meta"><span class="cp-mini" role="progressbar" aria-label="${what} hechas" aria-valuemin="0" aria-valuemax="${t}" aria-valuenow="${n}"><i style="transform:scaleX(${n / t})"></i></span>${n} de ${t} ${what}${atHtml}</span>`;
+  return `<span class="cp-meta">${t} ${what}${c.challenge ? ' · desafío' : ''}${atHtml}</span>`;
+}
+// Cada pilar es un paso del recorrido: el número en la columna del camino y la tarjeta al lado
+function rowHtml(c, first) {
+  const s = state(c);
+  const par = c.parallel;
+  return `<li class="cp-item ${s}${par ? ' par' : ''}" style="--tint:${tint(c)}">
+    <span class="cp-n" aria-hidden="true">${s === 'done' ? icon('check') : c.id === 'final' ? '★' : c.n}</span>
+    <div class="cp-card">
+      <a href="#/capitulos/${c.id}">
+        <span class="cp-ill" aria-hidden="true">${ill(c)}</span>
+        <span class="cp-body">
+          ${par ? '<small class="cp-k">En paralelo, desde el inicio</small>' : first ? '<small class="cp-k start">Empezá acá</small>' : ''}
+          <b><span class="sr">${c.id === 'final' ? '' : `Pilar ${c.n}: `}</span>${esc(c.short)}</b>
+          <span class="cp-d">${c.desc}</span>
+          ${metaHtml(c)}
+        </span>
+        <span class="cp-go" aria-hidden="true">${ICON.next}</span>
+      </a>
+      ${par ? `<p class="cp-quick"><a href="#/tecnica/ejercicios">${icon('ejercicios')}Ejercicios</a><a href="#/tecnica/metronomo">${icon('metronomo')}Metrónomo</a><a href="#/tecnica/v-i">${icon('acordes')}V – I</a></p>` : ''}
+    </div>
+  </li>`;
+}
 
 // ---------------------------------------------------------------- inicio
 function renderHome() {
-  const next = nextChapter();
-  root.innerHTML = `<div class="t-wrap cap-wrap">
-    <header class="t-intro cap-intro"><h1>Pilares</h1><p>Programa de guitarra orientado a la visualización del diapasón: relacionar la figura de cada acorde con su arpegio y su escala. Seis pilares y un proyecto final. Estudiá cada pilar en orden y superá su desafío para abrir el siguiente. El Pilar 5 (ejercicios técnicos) queda abierto desde el inicio.</p></header>
-    <div class="cap-neck">${heroNeck()}</div>
-    ${progressHtml()}
-    ${next ? `<a class="cap-next" href="#/capitulos/${next.id}"><span class="cn-n">${next.id === 'final' ? icon('trofeo') : next.n}</span><span class="cn-t"><small>${doneCount() ? 'Seguí con' : 'Empezá por'}</small><b>${next.title}</b></span>${ICON.next}</a>` : '<p class="cap-all">Completaste todo el programa.</p>'}
-    <ol class="cap-path">${CHAPTERS.map((c) => {
-      const s = state(c);
-      return `<li class="cp-item ${s}" style="--tint:${tint(c)}"><a href="#/capitulos/${c.id}" ${s === 'locked' ? `aria-describedby="lk${c.n}"` : ''}>
-        <span class="cp-n" aria-hidden="true">${s === 'done' ? icon('check') : c.id === 'final' ? '★' : c.n}</span><span class="cp-ill">${ill(c)}</span>
-        <span class="cp-body"><b><span class="sr">${c.id === 'final' ? '' : `Pilar ${c.n}: `}</span>${c.title}</b><small>${c.desc}</small>${c.parallel ? '<small class="cp-par">Abierto desde el inicio</small>' : ''}${taskLine(c)}</span>
-        ${stateTag(c)}${s === 'locked' ? `<span class="sr" id="lk${c.n}">Se desbloquea al completar el pilar ${prevGate(c)?.n}</span>` : ''}
-      </a></li>`;
-    }).join('')}</ol>
+  const n = doneCount();
+  const fresh = !lastRead() && !CHAPTERS.some(started) && !n;
+  root.innerHTML = `<div class="t-wrap cap-wrap cap-home">
+    <header class="t-intro cap-intro"><h1>Pilares</h1><p>Programa de guitarra para visualizar el diapasón: relacionar la figura de cada acorde con su arpegio y su escala. Seis pilares y un proyecto final.</p></header>
+    <section class="cap-route" aria-labelledby="progH">
+      <div class="cr-head"><h2 id="progH">El programa</h2><span class="cr-count"><b>${n}</b> de ${CHAPTERS.length} completados</span></div>
+      <ol class="cap-path">${CHAPTERS.map((c) => rowHtml(c, fresh && c.n === 1)).join('')}</ol>
+    </section>
     ${logrosHtml()}
   </div>`;
 }
@@ -100,7 +142,6 @@ function head(title, back = '#/capitulos', label = 'Pilares') {
   return `<header class="t-head"><a class="ib" href="${back}" aria-label="Volver a ${label}">${ICON.back}</a><div class="t-title"><h1>${title}</h1></div></header>`;
 }
 function closeHtml(c) {
-  const s = state(c);
   if (c.check) {
     const n = chapterTaskCount(c), t = taskTotal(c);
     return `<section class="lbox cap-sec cap-chal"><h2>${icon('trofeo')} ${c.id === 'final' ? 'Entrega' : 'Rutina'}</h2>
@@ -109,12 +150,11 @@ function closeHtml(c) {
       <div class="ct-res" aria-live="polite"></div></section>`;
   }
   const t = tries(c.id);
-  const ng = CHAPTERS.slice(c.n).find((x) => !x.parallel);
   return `<section class="lbox cap-sec cap-chal"><h2>${icon('trofeo')} Desafío</h2>
-      <p>10 preguntas sobre este pilar. Con <b>${PASS}%</b> lo completás${ng ? ' y se abre el siguiente' : ''}.</p>
+      <p>10 preguntas sobre este pilar. Con <b>${PASS}%</b> lo completás.</p>
       ${t ? `<p class="hint-s">Mejor resultado: <b>${t.best}%</b> · intentos: ${t.n}</p>` : ''}
       <p class="hint-s">Para practicar por tema: ${c.lessons.map((id) => `<a href="#/teoria/${id}/practica">${esc(EXERCISES[id].title)}</a>`).join(' · ')}.</p>
-      ${s === 'locked' ? `<button class="primary" disabled>${icon('lock')}<span>Bloqueado</span></button>` : `<a class="primary" href="#/capitulos/${c.id}/desafio">${s === 'done' ? 'Repetir desafío' : 'Empezar desafío'} ${ICON.next}</a>`}
+      <a class="primary" href="#/capitulos/${c.id}/desafio">${isChapterDone(c.id) ? 'Repetir desafío' : 'Empezar desafío'} ${ICON.next}</a>
       <div class="ct-res" aria-live="polite"></div>
     </section>`;
 }
@@ -125,7 +165,7 @@ function railHtml(c) {
   return `<aside class="pl-rail" aria-label="Navegación del pilar">
     <nav class="pr-block" aria-label="Pilares"><p class="pr-h">Pilares</p><ol class="pr-pilares">${CHAPTERS.map((x) => {
       const st = state(x);
-      return `<li><a href="#/capitulos/${x.id}" class="pr-pl ${st}${x.id === c.id ? ' on' : ''}" ${x.id === c.id ? 'aria-current="page"' : ''}><span class="pr-n">${x.id === 'final' ? '★' : x.n}</span><span class="pr-t">${esc(x.short)}</span>${st === 'done' ? icon('check') : st === 'locked' ? icon('lock') : ''}</a></li>`;
+      return `<li><a href="#/capitulos/${x.id}" class="pr-pl ${st}${x.id === c.id ? ' on' : ''}" ${x.id === c.id ? 'aria-current="page"' : ''}><span class="pr-n">${x.id === 'final' ? '★' : x.n}</span><span class="pr-t">${esc(x.short)}</span>${st === 'done' ? icon('check') : ''}</a></li>`;
     }).join('')}</ol></nav>
     <nav class="pr-block" aria-label="Secciones de este pilar"><p class="pr-h">En este pilar</p><ol class="pr-secs">${secLinks(c)}</ol></nav>
   </aside>`;
@@ -148,8 +188,6 @@ function barHtml(c) {
   </div>`;
 }
 function renderChapter(c) {
-  const s = state(c);
-  const prev = prevGate(c);
   spy?.disconnect();
   root.innerHTML = `<div class="t-wrap cap-wrap pl-body pl-page">
     ${railHtml(c)}
@@ -159,7 +197,6 @@ function renderChapter(c) {
         <p class="cap-desc">${c.desc} ${stateTag(c)}</p></div>
         <div class="cap-top-ill">${ill(c)}</div>
       </div>
-      ${s === 'locked' && prev ? `<p class="cap-lock" id="capLock">${icon('lock')}<span>Se abre al completar el <a href="#/capitulos/${prev.id}">Pilar ${prev.n}</a>. Igual podés estudiarlo.</span></p>` : ''}
       ${prefs.mano === 'on' ? `<p class="hands-tip">${icon('guitarra')}<span>Guitarra en mano: pasá de sección con <kbd>↓</kbd> <kbd>↑</kbd> o con un pedal de pasar páginas. La pantalla queda encendida.</span></p>` : ''}
       ${barHtml(c)}
       ${pilarHtml(c.pl)}
@@ -172,9 +209,11 @@ function renderChapter(c) {
   const secs = [...page.querySelectorAll('.pl-sec')];
   secs.forEach((el, i) => {
     const nx = c.pl.secs[i + 1];
+    // en los pilares de tareas la lista ya está acá y el cierre viene justo abajo: no hace falta el enlace
+    if (!nx && c.check) return;
     el.insertAdjacentHTML('beforeend', nx
       ? `<a class="pl-nextsec" href="#/capitulos/${c.id}/s${i + 2}" data-goto="${i + 1}"><small>Seguir con</small><span>${nx.n ? `<b>${nx.n}</b> ` : ''}${esc(nx.title)}</span>${ICON.next}</a>`
-      : `<a class="pl-nextsec" href="#/capitulos/${c.id}/cierre" data-goto="end"><small>Terminaste el pilar</small><span>Ir al ${endLabel(c).toLowerCase()}</span>${ICON.next}</a>`);
+      : `<a class="pl-nextsec" href="#/capitulos/${c.id}/cierre" data-goto="end"><small>Terminaste el pilar</small><span>Ir al desafío</span>${ICON.next}</a>`);
   });
   bindPilar(page, { onTask: (r) => onTask(c, r) });
   page.addEventListener('click', (e) => {
@@ -212,7 +251,8 @@ function watch(c, page, secs) {
     if (curN) { curN.textContent = Math.min(i + 1, secs.length); curT.textContent = i >= secs.length ? endLabel(c) : c.pl.secs[i].title; }
     if (prog) prog.style.transform = `scaleX(${Math.min(1, (i + 1) / targets.length)})`;
     // la dirección refleja la sección (se puede compartir o recargar sin perder el lugar)
-    if (scrolled) history.replaceState(null, '', `#/capitulos/${c.id}/${i >= secs.length ? 'cierre' : 's' + (i + 1)}`);
+    // y queda guardada: el pilar vuelve a abrir ahí
+    if (scrolled) { history.replaceState(null, '', `#/capitulos/${c.id}/${i >= secs.length ? 'cierre' : 's' + (i + 1)}`); savePos(c, i); }
   };
   set(0);
   spy = new IntersectionObserver((entries) => {
@@ -222,7 +262,9 @@ function watch(c, page, secs) {
     if (i >= 0) set(i);
   }, { rootMargin: '-28% 0px -64% 0px' });
   targets.forEach((t) => spy.observe(t));
-  window.addEventListener('scroll', () => { scrolled = true; }, { once: true, passive: true });
+  // solo cuenta el scroll de quien lee: el que hace la app al abrir el pilar (arriba o a la sección guardada) no
+  // cambia la dirección ni la sección guardada
+  requestAnimationFrame(() => requestAnimationFrame(() => window.addEventListener('scroll', () => { scrolled = true; }, { once: true, passive: true })));
 }
 // Al marcar una tarea: progreso del cierre, estado del capítulo, logros y desbloqueos
 function onTask(c, r) {

@@ -123,7 +123,7 @@
 .tab .tb-bg { fill: #fff; }
 .tab text { font-family: 'Questrial', 'Inter', sans-serif; text-anchor: middle; }
 .tab .tb-n { font-size: 13px; fill: #1E1E1E; transition: fill .05s; }
-.tab .tb-n.on { fill: #CE3468; font-weight: 700; }
+.tab .tb-n.on { fill: #E0283C; font-weight: 700; }
 .tab .tb-tab { font-size: 10px; fill: var(--faint); text-anchor: middle; font-weight: 600; }
 .tab .tb-mark { font-size: 12px; fill: #6b6b75; }
 .tab .tb-mark.rh { font-style: italic; font-size: 12.5px; fill: #1E1E1E; }
@@ -158,11 +158,10 @@
 .ex-mat:hover { border-color: #cfcfd6; box-shadow: 0 6px 18px rgba(0,0,0,.06); }
 .ex-thumb { display: block; width: 64px; height: 90px; border-radius: 4px; overflow: hidden; background: var(--soft); box-shadow: 0 0 0 1px var(--line); }
 .ex-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-.ex-mats.off { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-.ex-mat.off { grid-template-columns: 36px 1fr; background: var(--soft); border-style: dashed; cursor: default; }
-.ex-mat.off:hover { border-color: var(--line); box-shadow: none; }
-.ex-mat.off .ex-thumb { width: 36px; height: 44px; display: grid; place-items: center; background: transparent; box-shadow: none; }
-.ex-mat.off .ex-thumb svg { width: 22px; height: 22px; fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ex-mat.off { grid-template-columns: 40px 1fr; }
+.ex-mat.off .ex-thumb { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: #fbe9ef; color: #CE3468; box-shadow: none; }
+.ex-mat.off .ex-thumb svg { width: 18px; height: 18px; fill: currentColor; stroke: none; }
+.ex-mat.off:hover .ex-thumb { background: #CE3468; color: #fff; }
 .ex-mat-note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 .ex-mt { display: grid; gap: 3px; min-width: 0; }
 .ex-mt small { color: var(--faint); font-size: 11.5px; }

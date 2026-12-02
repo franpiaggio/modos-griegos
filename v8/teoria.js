@@ -7,6 +7,7 @@ import { EXERCISES } from './teoria-gen.js';
 import { CHAPTERS } from './logros.js';
 import { pilarById } from './pilares.js';
 import { sectionHtml, bind as bindPilar } from './pilares-view.js';
+import { stopHoja } from './hoja.js';
 
 let root = null;
 let session = null;
@@ -35,9 +36,10 @@ export function mount(el) {
   window.addEventListener('keydown', onKey);
   onPrefs(() => { if (document.body.dataset.sec !== 'teoria') return; if (session) session.render(); else route(current); });
 }
-export function leave() { session = null; }
+export function leave() { session = null; stopHoja(); }
 
 export function route(sub) {
+  stopHoja();
   current = sub || '';
   session = null;
   if (!sub) return renderHome();

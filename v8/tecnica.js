@@ -17,6 +17,8 @@ import { note as mkNote } from './theory.js';
 import * as F from './figuras.js';
 import { triadVoicings, TRIAD_SETS, dropVoicings, DROP2_SETS, chordBox, midiOfNote } from './tecnica-chords.js';
 import { MATERIAL, materialById, FILES } from './material.js';
+import { sheetsHtml, bindSheets, stopHoja } from './hoja.js';
+import { pvButton, pvPanel, bindPreviews } from './preview.js';
 
 // Lo que enseña el programa: escalas y acordes/arpegios que se ofrecen en las herramientas
 const PROGRAM_SCALES = new Set(['penta-mayor', 'penta-menor', 'blues', 'blues-mayor', 'jonico', 'dorico', 'frigio', 'lidio', 'mixolidio', 'eolico', 'locrio', 'menor-armonica', 'frigio-dom']);
@@ -67,11 +69,12 @@ export function mount(el) {
   });
 }
 export function route(sub) {
+  stopHoja();
   stopAll();
   view = sub || '';
   routeView();
 }
-export function leave() { stopAll(); }
+export function leave() { stopAll(); stopHoja(); }
 
 let redraw = () => {};
 function show(fn) {
@@ -559,16 +562,6 @@ function sparkline(log, best) {
 }
 
 const capLabel = (cap) => (/^p\d+$/.test(cap || '') ? `Pilar ${cap.slice(1)}` : '');
-function materialCards(list) {
-  const meta = (m) => `<span class="ex-mt"><small>${[m.cap !== 'p5' ? capLabel(m.cap) : '', m.group].filter(Boolean).map(esc).join(' · ')}</small><b>${esc(m.title)}</b></span>`;
-  // sin los archivos del autor (versión publicada): solo la referencia a la hoja
-  if (!FILES) return `<div class="ex-mats off">${list.map((m) => `<div class="ex-mat off"><span class="ex-thumb">${icon('pdf')}</span>${meta(m)}</div>`).join('')}</div><p class="ex-mat-note">Hojas en PDF del material del curso.</p>`;
-  return `<div class="ex-mats">${list.map((m) => `<a class="ex-mat" href="${esc(m.file)}" target="_blank" rel="noopener">
-    <span class="ex-thumb">${m.thumb ? `<img src="${esc(m.thumb)}" alt="" loading="lazy">` : ''}</span>
-    ${meta(m)}
-  </a>`).join('')}</div>`;
-}
-
 function viewExercise(id) {
   const ex = EXERCISES.find((x) => x.id === id);
   if (!ex) { location.hash = '#/tecnica/ejercicios'; return; }
@@ -618,13 +611,14 @@ function viewExercise(id) {
       ${steps.length ? `<section><h2>Cómo practicarlo</h2><ul>${steps.map((x) => `<li>${x}</li>`).join('')}</ul></section>` : ''}
       ${notes.length ? `<section><h2>Notas</h2>${notes.map((x) => `<p>${x}</p>`).join('')}</section>` : ''}
     </div>` : ''}
-    ${mats.length ? `<h2 class="tc-h2">Material del autor</h2>${materialCards(mats)}` : ''}
+    ${sheetsHtml(mats)}
     <nav class="ex-nav" aria-label="Otros ejercicios">
       ${prev ? `<a href="#/tecnica/ejercicios/${prev.id}">${ICON.back}<span><small>Anterior</small>${prev.name}</span></a>` : '<span></span>'}
       ${next ? `<a class="nx" href="#/tecnica/ejercicios/${next.id}"><span><small>Siguiente</small>${next.name}</span>${ICON.next}</a>` : ''}
     </nav>
   </div>`;
   const $ = (q) => root.querySelector('#' + q);
+  bindSheets(root.querySelector('.tc-ex'));
 
   let timerEnd = null;
   let timerIv = null;
@@ -771,8 +765,6 @@ function viewVI() {
   if (st.prog === 'i-v-i') pairs.push(['I → V', guideTones(I, V, st.mode)]);
   pairs.push(['V → I', guideTones(V, I, st.mode)]);
   const tri = tritone(V, I);
-  const scaleLink = (s) => `?k=escala&r=${s.pc}&t=${s.id}#/info`;
-  const arpLink = (c) => `?k=arpegio&r=${notePc(c.root)}&t=${c.chord.id}#/info`;
   const uniq = [II, V, I].filter(Boolean);
 
   root.innerHTML = `<div class="view-pad tc-vi">
@@ -811,10 +803,11 @@ function viewVI() {
         ${st.mode === 'menor' ? `<p class="tc-note">La sensible ${nn(V.notes[1])} viene de la <b>menor armónica</b>: por eso el V es mayor.</p>` : ''}
         <button class="plain sm" id="viGuide">${ICON.sound}<span>Escuchar solo las notas guía</span></button>
       </section>
-      <section class="tc-box vi-what">
+      <section class="tc-box vi-what pv">
         <h2 class="tc-h2">Qué tocar</h2>
         ${uniq.map((c) => `<div class="vi-deg"><b>Sobre ${sym(c)}</b> <small>${c.roman}</small>
-          <ul>${c.scales.map((s, k) => `<li><a href="${scaleLink(s)}">${scaleTitle(nn(s.root), s.scale)}</a>${k === 0 ? ' <em>principal</em>' : ''}</li>`).join('')}<li><a href="${arpLink(c)}">Arpegio ${sym(c)}</a> <small>${c.chord.intervals.join(' ')}</small></li></ul></div>`).join('')}
+          <ul>${c.scales.map((s, k) => `<li>${pvButton({ kind: 'escala', r: s.pc, id: s.id, label: scaleTitle(nn(s.root), s.scale) }, 'pv-inline')}${k === 0 ? ' <em>principal</em>' : ''}</li>`).join('')}<li>${pvButton({ kind: 'arpegio', r: notePc(c.root), id: c.chord.id, label: `Arpegio ${sym(c)}` }, 'pv-inline')} <small>${c.chord.intervals.join(' ')}</small></li></ul></div>`).join('')}
+        ${pvPanel()}
       </section>
     </div>
     <section class="tc-box vi-goal">
@@ -844,6 +837,7 @@ function viewVI() {
     if (!metro.running) mark(-1);
   };
   hooks.onStop = () => setTimeout(() => $('viPlay') && sync());
+  bindPreviews(root.querySelector('.tc-vi'));
   root.querySelector('.tc-vi').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const set = (k, v) => { metro.stop(); st[k] = v; save(); redraw(); };

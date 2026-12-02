@@ -3,6 +3,10 @@
 import { $, prefs, setPref, onPrefs, toast } from './ui.js';
 import { icon } from './icons.js';
 import * as motion from './motion.js';
+import { initVisor } from './visor.js';
+
+// toda figura se puede ver en pantalla completa y descargar (antes de los demás oyentes de Atrás y del teclado)
+initVisor();
 
 document.querySelectorAll('.tabs [data-ico], #handBtn [data-ico]').forEach((i) => (i.outerHTML = icon(i.dataset.ico)));
 let firstRoute = true;

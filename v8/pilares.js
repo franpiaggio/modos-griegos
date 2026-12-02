@@ -4,6 +4,8 @@
 // Bloques: p (párrafo), note (nota), ul (lista), h (subtítulo), fig (figura), table, seq (secuencia armónica),
 // blues (12 compases), tasks (actividad o ejercitación que se marca como hecha), mat (hojas PDF), track (base), links.
 
+import { GROUPS as TEC_GROUPS } from './tecnica-ejercicios.js';
+
 const p = (x) => ({ t: 'p', x });
 const note = (x, label = 'Nota') => ({ t: 'note', x, label });
 const ul = (items) => ({ t: 'ul', items });
@@ -448,20 +450,15 @@ export const PILARES = [
     ],
   },
 
-  // ================================================================ PILAR 5 (la práctica vive en Técnica)
+  // ================================================================ PILAR 5
   {
     id: 'p5', n: 5, short: 'Ejercicios técnicos', title: 'Ejercicios técnicos', parallel: true, check: true,
     desc: 'Mano derecha, mano izquierda, velocidad por cuerda, ligados y sweep picking.',
-    secs: [
-      {
-        n: '', title: 'Cómo se trabaja este pilar',
-        blocks: [
-          p('Cada ejercicio está en <a href="#/tecnica/ejercicios">Técnica → Ejercicios técnicos</a>, con su descripción, el metrónomo y las hojas del autor. En la app este pilar queda abierto desde el inicio.'),
-          note('Todos estos ejercicios podemos variarlos usando distintas subdivisiones de un mismo pulso, generando así diferentes alternativas y distintos grados de dificultad con un mismo ejercicio.'),
-          { t: 'tecnica' },
-        ],
-      },
-    ],
+    // las secciones son los grupos del texto del autor; cada ejercicio (incisos, notas y hojas) está en su sección
+    secs: TEC_GROUPS.map((g, i) => ({
+      n: String(i + 1), title: g.name,
+      blocks: [...(g.intro ? [p(g.intro)] : []), { t: 'tecex', group: g.id }, ...(g.notes || []).map((x) => note(x))],
+    })),
   },
 
   // ================================================================ PILAR 6

@@ -1,7 +1,7 @@
 // Exporta posiciones sueltas (o el mástil) como PNG, SVG o PDF, con las fuentes incrustadas.
 import { sheetSvg, boxOf } from './render.js';
 
-const FONTS_URL = 'https://fonts.googleapis.com/css2?family=Comfortaa:wght@400&family=Oswald:wght@300;700&family=Questrial&display=block';
+const FONTS_URL = 'https://fonts.googleapis.com/css2?family=Comfortaa:wght@400&family=Inter:wght@400;500;600&family=Oswald:wght@300;700&family=Questrial&display=block';
 const DRAW_CSS = `
 .num{font-family:'Questrial',sans-serif;font-size:15px;text-anchor:middle;fill:#1E1E1E}
 .dn{font-family:'Questrial',sans-serif;font-size:13px;text-anchor:middle}
@@ -17,7 +17,7 @@ let fontCssPromise = null;
 const toDataUrl = (blob) => new Promise((ok, err) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = err; r.readAsDataURL(blob); });
 
 // Descarga las fuentes (subconjunto latino) y las convierte en data URLs para que el archivo se vea igual en cualquier lado.
-function fontCss() {
+export function fontCss() {
   fontCssPromise ||= (async () => {
     const css = await (await fetch(FONTS_URL)).text();
     const blocks = css.split('/*').map((b) => b.trim()).filter((b) => b.startsWith('latin */'));

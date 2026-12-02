@@ -1,6 +1,7 @@
 // Dibuja el contenido de un pilar (pilares.js): texto, figuras en el mástil, tablas, secuencias que suenan,
 // tareas que se marcan y hojas PDF del autor. bind() conecta los botones y selectores.
-import { esc, prefs, store, toast } from './ui.js';
+import { esc, prefs, store, toast, ICON } from './ui.js';
+import { pvButton, pvPanel, bindPreviews } from './preview.js';
 import { icon } from './icons.js';
 import { note, noteName, notePc, transpose, spellAll, scaleById, chordById, ivSemis, intervalBetween, LETTERS } from './theory.js';
 import * as V from './viz.js';
@@ -8,9 +9,10 @@ import * as F from './figuras.js';
 import * as Gt from './guitar.js';
 import * as audio from './audio.js';
 import { materialById, FILES } from './material.js';
+import { sheetsHtml, bindSheets, findMat } from './hoja.js';
 import { MODE_CHAR } from './pilares-gen.js';
 import { taskDone, toggleTask, tecTasks } from './logros.js';
-import { EXERCISES as TEC, groupById } from './tecnica-ejercicios.js';
+import { EXERCISES as TEC } from './tecnica-ejercicios.js';
 
 const nn = (n) => noteName(n, prefs.notation);
 const mod = (n) => ((n % 12) + 12) % 12;
@@ -160,17 +162,15 @@ function tasksHtml(b, chId) {
     <ul>${b.items.map((it, i) => `<li class="${done.has(i) ? 'is-done' : ''}"><label><input type="checkbox" data-i="${i}" ${done.has(i) ? 'checked' : ''}><span>${it}</span></label></li>`).join('')}</ul></div>`;
 }
 function matHtml(b) {
-  const items = b.ids.map(materialById).filter(Boolean);
-  if (!items.length) return '';
-  const card = (m) => (FILES
-    ? `<a href="${m.file}" target="_blank" rel="noopener"><img src="${m.thumb}" alt="" width="96" height="136"><span><b>${esc(m.title)}</b><small>${esc(m.group)}</small></span></a>`
-    : `<div class="off"><i class="pl-mat-ico">${icon('pdf')}</i><span><b>${esc(m.title)}</b><small>${esc(m.group)}</small></span></div>`);
-  return `<div class="pl-mat${FILES ? '' : ' off'}"><h4>${icon('pdf')}<span>Hojas del programa</span><small>${items.length} PDF${FILES ? '' : ' · en el material del curso'}</small></h4><ul>${items.map((m) => `<li>${card(m)}</li>`).join('')}</ul></div>`;
+  // las hojas del autor se abren acá mismo: tablatura, mástil y sonido, y la hoja original en la copia local
+  return sheetsHtml(b.ids.map(materialById).filter(Boolean));
 }
+// Escalas y arpegios: la hoja de Información se abre acá (preview.js). Herramientas y prácticas: van a su sección,
+// y el botón dice a cuál.
 function linkHtml([kind, id, label]) {
-  if (kind === 'escala' || kind === 'arpegio') return `<a class="pl-link" href="?k=${kind}&r=0&t=${id}#/info">${icon('info')}<span>${esc(label)}</span></a>`;
-  if (kind === 'teoria') return `<a class="pl-link" href="#/teoria/${id}/practica">${icon('teoria')}<span>${esc(label)}</span></a>`;
-  return `<a class="pl-link" href="#/tecnica/${id}">${icon('tecnica')}<span>${esc(label)}</span></a>`;
+  if (kind === 'escala' || kind === 'arpegio') return pvButton({ kind, id, r: 0, label });
+  const [href, where, ico] = kind === 'teoria' ? [`#/teoria/${id}/practica`, 'Teoría', 'teoria'] : [`#/tecnica/${id}`, 'Técnica', 'tecnica'];
+  return `<a class="pl-link go" href="${href}">${icon(ico)}<span>${esc(label)}</span><small>${where}</small>${ICON.next}</a>`;
 }
 function seqHtml(b) {
   const bars = b.ch.map((bar) => bar.split(' '));
@@ -204,15 +204,24 @@ function modalHtml(b) {
     <div class="pl-modal-fig">${figure(F.modeFig(m.mode, note(0), 5), `${nn(note(0))} ${scaleById(m.mode).name.toLowerCase()} con tónica en 5ta cuerda`)}</div>
     <p class="pl-tip"><b>Tip:</b> ${esc(m.tip)}</p></article>`).join('')}</div>`;
 }
-function tecnicaHtml(chId) {
+// Pilar 5: los ejercicios de un grupo, cada uno con el texto del autor, sus hojas y la casilla de rutina
+function tecexHtml(b, chId) {
   const t = tecTasks();
-  const groups = [];
-  (TEC || []).forEach((e) => { const g = groupById(e.group)?.name || 'Ejercicios'; let x = groups.find((y) => y.g === g); if (!x) groups.push((x = { g, list: [] })); x.list.push(e); });
   const done = taskDone(t.id);
-  return `<div class="pl-tec">${groups.map(({ g, list }) => `<section><h4>${esc(g)}</h4><ul>${list.map((e) => {
+  const seen = new Set(); // una hoja que sirve para varios ejercicios aparece una sola vez, en el primero
+  return TEC.filter((e) => e.group === b.group).map((e) => {
     const i = TEC.indexOf(e);
-    return `<li class="${done.has(i) ? 'is-done' : ''}"><a href="#/tecnica/ejercicios/${e.id}">${esc(e.name)}</a></li>`;
-  }).join('')}</ul></section>`).join('')}</div>${tasksHtml(t, chId)}`;
+    const on = done.has(i);
+    const mats = (e.material || []).map(findMat).filter((m) => m && !seen.has(m.id));
+    mats.forEach((m) => seen.add(m.id));
+    return `<article class="pl-ex${on ? ' is-done' : ''}" id="ej-${e.id}" data-task="${t.id}" data-ch="${chId}">
+      <div class="pl-ex-h"><h3>${e.name}</h3><label class="pl-ex-done"><input type="checkbox" data-i="${i}" ${on ? 'checked' : ''}><span>En mi rutina</span></label></div>
+      <p>${e.desc}</p>
+      ${e.steps?.length ? `<ul class="pl-ul">${e.steps.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}
+      ${(e.notes || []).map((x) => `<aside class="pl-note"><b>Nota:</b> ${x}</aside>`).join('')}
+      ${sheetsHtml(mats)}
+    </article>`;
+  }).join('');
 }
 
 function blockHtml(b, chId) {
@@ -232,7 +241,7 @@ function blockHtml(b, chId) {
     case 'tasks': return tasksHtml(b, chId);
     case 'mat': return matHtml(b);
     case 'track': return `<a class="pl-track" href="https://www.youtube.com/results?search_query=${encodeURIComponent(b.x)}" target="_blank" rel="noopener">${icon('play')}<span><small>Base sugerida</small><b>${esc(b.x)}</b></span></a>`;
-    case 'links': return `<div class="pl-links">${b.items.map(linkHtml).join('')}</div>`;
+    case 'links': return `<div class="pv"><div class="pl-links">${b.items.map(linkHtml).join('')}</div>${pvPanel()}</div>`;
     case 'modes': return modesHtml();
     case 'steps4': return `<ol class="pl-steps">${b.items.map((x, i) => `<li><b>Paso ${i + 1}</b><span>${esc(x)}</span></li>`).join('')}</ol>`;
     case 'modePositions': return `<div class="pl-modepos"><div class="seg pl-seg" role="tablist" aria-label="Modo">${MODES.map((id, i) => `<button role="tab" data-mode="${i}" aria-selected="${i === 0}">${scaleById(id).name}</button>`).join('')}</div><div data-panel>${modePanel(0)}</div><div class="pl-cap">${F.legend(['maj', 'min'])}<span>La tónica del modo: en círculo si el modo es mayor, en cuadrado si es menor.</span></div></div>`;
@@ -240,7 +249,7 @@ function blockHtml(b, chId) {
     case 'modal': return modalHtml(b);
     case 'modeTable': return modeTableHtml(b);
     case 'ext': return extTable(b);
-    case 'tecnica': return tecnicaHtml(chId);
+    case 'tecex': return tecexHtml(b, chId);
     default: return '';
   }
 }
@@ -258,6 +267,8 @@ export function tocHtml(pl) {
 
 // ---------------------------------------------------------------- interacción
 export function bind(el, { onTask = null } = {}) {
+  bindSheets(el);
+  bindPreviews(el);
   el.addEventListener('click', (e) => {
     const toc = e.target.closest('.pl-toc a');
     if (toc) {
@@ -300,12 +311,14 @@ export function bind(el, { onTask = null } = {}) {
       box.querySelector('[data-grid]').innerHTML = posGrid(box.dataset.kind, Number(sel.value));
       return;
     }
-    const cb = e.target.closest('.pl-tasks input[type=checkbox]');
+    // casillas de tareas: listas (.pl-tasks) o un ejercicio del Pilar 5 (.pl-ex)
+    const cb = e.target.closest('[data-task] input[type=checkbox][data-i]');
     if (cb) {
-      const box = cb.closest('.pl-tasks');
+      const box = cb.closest('[data-task]');
       const r = toggleTask(box.dataset.ch, box.dataset.task, Number(cb.dataset.i), cb.checked);
-      cb.closest('li').classList.toggle('is-done', cb.checked);
-      box.querySelector('h4 small').textContent = `${taskDone(box.dataset.task).size} de ${box.querySelectorAll('li').length}`;
+      cb.closest('li, .pl-ex').classList.toggle('is-done', cb.checked);
+      const count = box.matches('.pl-tasks') && box.querySelector('h4 small');
+      if (count) count.textContent = `${taskDone(box.dataset.task).size} de ${box.querySelectorAll('li').length}`;
       onTask?.(r, box);
     }
   });
