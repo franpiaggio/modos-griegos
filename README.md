@@ -88,3 +88,19 @@ https://franpiaggio.github.io/modos-griegos/v7/
 - **Ilustraciones propias** (SVG, sin texto, en `v7/illus.js`): un mástil en la portada con la pentatónica menor (posición 1 llena, posición 2 en contorno) y un dibujo por capítulo, en la lista y en la cabecera de cada capítulo. Cada capítulo tiene su color.
 - **Guitarra en mano** (botón en la barra superior o en Configuración): la pantalla no se apaga (Wake Lock), la letra y los botones se agrandan para leer a distancia, y en cada capítulo se pasa de tema con las flechas o con un pedal de pasar páginas (PageDown/PageUp); Enter marca el tema como hecho.
 - **Todo en la guitarra** (`v7/guitar.js` y `fretboard()` en `v7/viz.js`): cada tema de Teoría tiene su ejemplo en el mástil (formas de intervalos y mapa de intervalos, escalas en una cuerda y en posición, acordes por terceras de cuerda en cuerda, grados y funciones en la zona de la tónica, cadena de dominantes, tritono en forma shell, intercambio modal en la misma posición, escalas sobre acordes con colores por rol). La corrección de cada pregunta de Práctica muestra la respuesta en el mástil, en lugar del teclado. En Técnica → V–I, las notas guía se ven moviéndose traste a traste. En Información, el teclado se reemplazó por la misma nota en una cuerda. Cada capítulo suma su figura en la guitarra.
+
+## Versión 8 (`v8/`): programa Pilares
+
+https://franpiaggio.github.io/modos-griegos/v8/
+
+La v8 toma la app de la v7 y reemplaza el contenido por el programa completo **Pilares** (Sebastián "Teté" Gallardo): seis pilares y un proyecto final, con el texto, las tablas, las secuencias y las hojas PDF del autor.
+
+- **Pilares** (`v8/pilares.js`, `v8/pilares-view.js`): cada pilar sigue las secciones del documento original (1, 2, 3…). Bloques: texto, notas, figuras en el mástil, tablas, secuencias armónicas que suenan, blues de 12 compases, actividades y ejercitaciones que se marcan como hechas, bases sugeridas y hojas PDF.
+- **Figuras con la convención del autor** (`v8/figuras.js`): número = dedo, círculo = tónica mayor, cuadrado naranja = tónica menor, color = nota agregada (blue note, 3ra mayor). Las posiciones están transcriptas de sus hojas: pentatónica (5), blues y pentatónica mixolidia (las mismas 5 con la nota agregada), escala mayor (7) y menor armónica (7). Se transportan a las 12 tonalidades.
+- **Un solo voicing** por acorde, como pide el programa: tónica en dedo 1 en 6ta o 5ta cuerda (dedo 2 en disminuido y semidisminuido). Lo usan Pilares, Técnica (V – I) y los diagramas de acordes.
+- **Modos**: cada modo con tónica en 6ta y 5ta cuerda, dentro de la posición de la escala mayor donde esa tónica cae en el dedo 1.
+- **Hojas del programa** (`v8/material.js`): cada sección y cada ejercicio técnico nombra las hojas PDF del autor que le corresponden. Los archivos (`v8/material/`, 66 PDF con miniatura) no se publican: quedan fuera de git y solo se abren en la copia local (localhost); publicada, la app muestra la lista de hojas sin descarga.
+- **Teoría**: la explicación de cada tema son las secciones del pilar que lo trabajan; la práctica quedó limitada a lo que enseña el programa y suma preguntas propias de Pilares (`v8/pilares-gen.js`: pentatónicas, blues, modos, extensiones).
+- **Técnica**: el catálogo es el del Pilar 5 (mano derecha, mano izquierda, velocidad por cuerda, ligados, sweep picking, ligados 3-1-3), con tabs transcriptos del texto o de los PDF del autor.
+- **Información**: solo las escalas y los arpegios del programa. La pentatónica mixolidia es la del autor: pentatónica menor más la 3ra mayor.
+- El progreso de la v8 se guarda aparte (`v8.` en localStorage).
