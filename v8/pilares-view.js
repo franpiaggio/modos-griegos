@@ -6,7 +6,6 @@ import { icon } from './icons.js';
 import { note, noteName, notePc, transpose, spellAll, scaleById, chordById, ivSemis, intervalBetween, LETTERS } from './theory.js';
 import * as V from './viz.js';
 import * as F from './figuras.js';
-import * as Gt from './guitar.js';
 import * as audio from './audio.js';
 import { materialById, FILES } from './material.js';
 import { sheetsHtml, bindSheets, findMat } from './hoja.js';
@@ -58,7 +57,8 @@ function noteOf(name) { const c = parseChord(name); return c ? c.root : note(0);
 function figHtml(b) {
   switch (b.k) {
     case 'chords':
-      return `<div class="pl-chords">${b.items.map(([sym, type, s]) => figure(F.chordBox(parseChord(sym).root, type, s, { name: chordSym(sym) }), `${s}ta cuerda`, 'cb')).join('')}</div>${b.cap ? `<p class="pl-cap">${b.cap}</p>` : ''}`;
+      // 7 u 8 figuras no entran en una fila: van de a 4 por fila (4 + 3 o 4 + 4), parejas y centradas
+      return `<div class="pl-chords${b.items.length > 6 ? ' by4' : ''}">${b.items.map(([sym, type, s]) => figure(F.chordBox(parseChord(sym).root, type, s, { name: chordSym(sym) }), `${s}ta cuerda`, 'cb')).join('')}</div>${b.cap ? `<p class="pl-cap">${b.cap}</p>` : ''}`;
     case 'pos': {
       const rels = b.rels || [0];
       const body = rels.map((rel) => b.list.map((i) => figure(F.posFig(b.kind, i, { rel, title: `Posición ${i + 1}` }), `${rels.length > 1 ? `${keyLabel(rel, b.kind)} · ` : ''}Posición ${i + 1}`)).join('')).join('');
@@ -81,7 +81,7 @@ function figHtml(b) {
     case 'arps':
       return `<div class="pl-grid arps">${b.items.map(([sym, type]) => figure(F.arpFig(parseChord(sym).root, type, b.string), `${chordSym(sym)} · tónica en ${b.string}ta`)).join('')}</div>${b.cap ? `<p class="pl-cap">${b.cap}</p>` : ''}`;
     case 'chordArp':
-      return b.items.map(([sym, type, s]) => `<div class="pl-pair">${figure(F.chordBox(parseChord(sym).root, type, s, { name: chordSym(sym) }), 'Acorde', 'cb')}${figure(F.arpFig(parseChord(sym).root, type, s), `Arpegio de ${chordSym(sym)}: tónica en ${s}ta cuerda, dedo 1`)}</div>`).join('');
+      return b.items.map(([sym, type, s]) => `<div class="pl-pair">${figure(F.chordBox(parseChord(sym).root, type, s, { name: chordSym(sym) }), 'Acorde', 'cb')}${figure(F.arpFig(parseChord(sym).root, type, s), `Arpegio de ${chordSym(sym)}: tónica en ${s}ta cuerda`)}</div>`).join('');
     case 'stacks':
       return `<div class="pl-row">${b.items.map(([r, t]) => {
         const root = noteOf(r);
@@ -92,7 +92,7 @@ function figHtml(b) {
     case 'circle': {
       const names = KEYS12.map((pc) => nn(MAJ_BY_PC[pc]));
       const minors = KEYS12.map((pc) => nn(transpose(MAJ_BY_PC[pc], '6')) + 'm');
-      return figure(V.fifths(names, minors, { label: 'Círculo de quintas' }), 'Sentido horario: se suman sostenidos. Antihorario: se suman bemoles. Adentro, la relativa menor de cada tonalidad.', 'sm');
+      return figure(V.fifths(names, minors, { label: 'Círculo de quintas', duo: true }), '<span class="cf-key"><i class="maj"></i>Tonalidades mayores (afuera)</span><span class="cf-key"><i class="min"></i>Relativas menores (adentro)</span><span>Sentido horario: se suman sostenidos. Antihorario: se suman bemoles.</span>', 'circle');
     }
     case 'secondary':
       return `<div class="pl-chords">${[['A7', 'Dm'], ['B7', 'Em'], ['C7', 'F'], ['D7', 'G']].map(([d, t]) => {
@@ -146,13 +146,13 @@ function extTable(b) {
   rows.reverse();
   // el cifrado del resultado se escribe como el autor (C11M, F7M(#11), E7b9/11), con la fundamental en la notación elegida
   const resName = !b.result ? 'Suma' : b.result.replace(/^([A-G])([#b]?)/, (m0, l, a) => nn(note(LETTERS.indexOf(l), a === '#' ? 1 : a === 'b' ? -1 : 0)));
-  const head = [...cols.map(([cr, t]) => F.chordName(cr, t)), resName];
-  const all = rows.map((x) => x.res);
+  // un arpegio de encima puede llevar el nombre que le da el autor (['C', 'maj7', 'C']: el Do con su Si agregado)
+  const head = [F.chordName(r, b.base[1]), ...b.over.map(([n, t, name]) => (name ? nn(noteOf(name)) : F.chordName(noteOf(n), t))), resName];
+  // sin mástil al lado (el autor pidió sacarlo): la tabla y el botón para escuchar
   return `<div class="pl-ext">
     <table class="pl-table grid ext"><thead><tr>${head.map((x) => `<th>${esc(x)}</th>`).join('')}<th class="iv">Grado</th></tr></thead>
     <tbody>${rows.map((x) => `<tr>${x.cells.map((c) => `<td>${c ? esc(nn(c)) : ''}</td>`).join('')}<td class="res">${esc(nn(x.res))}</td><td class="iv">${esc(x.iv)}</td></tr>`).join('')}</tbody></table>
-    <div class="pl-ext-side">${figure(Gt.overlay(r, chordById(b.base[1]).intervals, r, rows.map((x) => x.iv.replace(/^(b|#)?9$/, '$12').replace(/^(b|#)?11$/, '$14').replace(/^(b|#)?13$/, '$16')).filter((iv) => !chordById(b.base[1]).intervals.includes(iv)), { labelB: null, colorB: F.COL.min, title: `${head[head.length - 1]} en el mástil` }), `Relleno: ${head[0]}. Contorno: las notas que suman los arpegios superpuestos.`)}
-    ${playBtn({ ext: [[b.base[0], b.base[1]], ...b.over] }, 'Escuchar el acorde y los arpegios')}</div>
+    <div class="pl-ext-side">${playBtn({ ext: [[b.base[0], b.base[1]], ...b.over.map(([n, t]) => [n, t])] }, 'Escuchar el acorde y los arpegios')}</div>
     ${b.clash ? '<p class="pl-warn">Este caso trae un problema: ver la explicación.</p>' : ''}
   </div>`;
 }
@@ -177,9 +177,12 @@ function seqHtml(b) {
   return `<div class="pl-seq"><div class="pl-seq-h"><b>${esc(b.title)}</b>${playBtn(bars.flat())}</div>
     <ol class="pl-bars" style="--n:${bars.length}">${bars.map((bar, i) => `<li><span class="ch">${bar.map((x) => esc(chordSym(x))).join(' <i>·</i> ')}</span>${b.deg?.[i] ? `<small>${esc(b.deg[i])}</small>` : ''}</li>`).join('')}</ol></div>`;
 }
+// Blues de 12 compases: cifrado americano (Am, Dm, E7) y, debajo de cada acorde, su grado (1, 4 o 5), como pidió el autor
+const BLUES_DEG = { 0: '1', 5: '4', 7: '5' };
 function bluesHtml(b) {
+  const t = notePc(parseChord(b.ch[0]).root);
   return `<div class="pl-seq blues"><div class="pl-seq-h"><b>${esc(b.title)}</b>${playBtn(b.ch)}</div>
-    <ol class="pl-bars b12">${b.ch.map((c, i) => `<li><span class="ch">${esc(chordSym(c))}</span><small>${i + 1}</small></li>`).join('')}</ol></div>`;
+    <ol class="pl-bars b12">${b.ch.map((c) => `<li><span class="ch">${esc(c)}</span><small>${BLUES_DEG[mod(notePc(parseChord(c).root) - t)] || ''}</small></li>`).join('')}</ol></div>`;
 }
 function modesHtml() {
   return `<div class="pl-modes">${MODES.map((id, i) => {
@@ -191,12 +194,12 @@ function modesHtml() {
 }
 function modeTableHtml(b) {
   const C = note(0);
-  return b.groups.map(([title, ids]) => `<table class="pl-table grid modes"><caption>${esc(title)}</caption><tbody>${ids.map((id) => {
+  return b.groups.map(([title, ids]) => `<div class="pl-tw"><table class="pl-table grid modes"><caption>${esc(title)}</caption><tbody>${ids.map((id) => {
     const sc = scaleById(id);
     const ns = spellAll(C, sc.intervals);
     const mark = new Set(MODE_MARK[id]);
     return `<tr><th>${sc.name}</th>${ns.map((n, k) => `<td class="${mark.has(k) ? 'mk' : ''}">${esc(nn(n))}</td>`).join('')}</tr>`;
-  }).join('')}</tbody></table>`).join('');
+  }).join('')}</tbody></table></div>`).join('');
 }
 function modalHtml(b) {
   return `<div class="pl-modal">${b.items.map((m) => `<article class="pl-mode"><h4>${esc(m.title)}</h4><p>${esc(m.d)}</p>
@@ -233,8 +236,10 @@ function blockHtml(b, chId) {
     case 'fig': return figHtml(b);
     case 'table': {
       const cell = (x) => esc(b.chords ? chordSym(x) : x);
+      // hl: notas marcadas en color en toda la tabla ({ Si: 'r', Fa: 'b' } = Si en rojo y Fa en azul)
+      const td = (x) => `<td${b.hl?.[x] ? ` class="hl-${b.hl[x]}"` : ''}>${b.cls === 'pl-opts' ? esc(x) : cell(x)}</td>`;
       const head = b.spanHead ? `<tr><th colspan="${b.rows[0].length}">${esc(b.head[0])}</th></tr>` : `<tr>${b.head.map((x) => `<th>${cell(x)}</th>`).join('')}</tr>`;
-      return `<div class="pl-tw"><table class="pl-table ${b.cls || ''}">${b.caption ? `<caption>${esc(b.caption)}</caption>` : ''}<thead>${head}</thead><tbody>${b.rows.map((r) => `<tr>${r.map((x, k) => (k === 0 && b.firstCol ? `<th>${esc(x)}</th>` : `<td>${b.cls === 'pl-opts' ? esc(x) : cell(x)}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
+      return `<div class="pl-tw"><table class="pl-table ${b.cls || ''}">${b.caption ? `<caption>${esc(b.caption)}</caption>` : ''}<thead>${head}</thead><tbody>${b.rows.map((r) => `<tr>${r.map((x, k) => (k === 0 && b.firstCol ? `<th>${esc(x)}</th>` : td(x))).join('')}</tr>`).join('')}</tbody></table></div>`;
     }
     case 'seq': return seqHtml(b);
     case 'blues': return bluesHtml(b);

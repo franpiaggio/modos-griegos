@@ -118,8 +118,8 @@ export function posFig(kind, i, opts = {}) {
 // Primer traste de una posición ya transportada (para ordenar o titular)
 export const posFret = (kind, i, rel = 0) => Math.min(...posMarks(kind, i, { rel }).map((m) => m.f));
 
-// Leyenda de la convención del autor
-export function legend(items = ['maj', 'min'], dedo = true) {
+// Leyenda de la convención del autor (sin la indicación "Dedo": el autor pidió sacarla de todas las figuras)
+export function legend(items = ['maj', 'min'], dedo = false) {
   const T = {
     maj: [`<i class="lg-c" style="background:${COL.maj}"></i>`, 'Tónica mayor'],
     min: [`<i class="lg-s" style="border-color:${COL.min}"></i>`, 'Tónica menor'],

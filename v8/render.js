@@ -63,8 +63,9 @@ function marker(o, s, f, finger, x, y, big) {
   if (tonic || mark) {
     out.push(`<circle class="m" cx="${x}" cy="${y}" r="${big ? 15.2 : 14.3}" fill="${tonic ? o.tonicColor : mark}"/>`);
     if (txt) out.push(`<text x="${x}" y="${y + 4.6}" class="dn${long ? ' sm' : ''}" fill="#fff">${esc(txt)}</text>`);
-  } else if (big) {
-    out.push(`<circle class="m" cx="${x}" cy="${y}" r="15.4" fill="#fff" stroke="${C.outline}" stroke-width="1.2"/>`);
+  } else if (big || o.circles) {
+    // circles: cada nota del arpegio en un círculo (un número suelto sobre la cuerda se lee como nota de escala)
+    out.push(`<circle class="m" cx="${x}" cy="${y}" r="${big ? 15.4 : 13.6}" fill="#fff" stroke="${C.outline}" stroke-width="1.2"/>`);
     if (txt) out.push(`<text x="${x}" y="${y + 4.6}" class="dn${long ? ' sm' : ''}" fill="${C.text}">${esc(txt)}</text>`);
   } else {
     const w = long ? 31 : 23;

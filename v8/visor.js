@@ -49,7 +49,7 @@ const captionOf = (fig) => {
   const c = fig.querySelector('figcaption');
   if (!c) return '';
   const k = c.cloneNode(true);
-  k.querySelectorAll('.pl-legend, .vz-open').forEach((x) => x.remove());
+  k.querySelectorAll('.pl-legend, .vz-open, .pv-hint').forEach((x) => x.remove());
   return k.textContent.replace(/\s+/g, ' ').trim();
 };
 const label = (fig) => captionOf(fig) || svgOf(fig)?.getAttribute('aria-label') || '';
@@ -98,16 +98,33 @@ function expand(fig) {
 const romanOf = (fig, i) => svgOf(fig).querySelector(`.pos[data-i="${i}"] .rom`)?.textContent || '';
 const partLabel = (it) => (it.part == null ? '' : it.part === 'neck' ? 'Mástil completo' : `Posición ${it.part + 1}${romanOf(it.fig, it.part) ? ` · traste ${romanOf(it.fig, it.part)}` : ''}`);
 // el SVG a mostrar o descargar, con los estilos copiados
-function nodeOf(it) {
+// upright: pantalla vertical (celular): las posiciones se paran y el mástil queda vertical, como en Información
+function nodeOf(it, { upright = false } = {}) {
   const svg = inlineClone(svgOf(it.fig));
   if (it.part == null) return svg;
   svg.querySelectorAll(it.part === 'neck' ? '.pos' : `.pos:not([data-i="${it.part}"]), .neck`).forEach((g) => g.remove());
   svg.querySelectorAll(':scope > rect, :scope > .title, :scope > .legend, .hit').forEach((e) => e.remove());
   const [x, y, w, h] = pieceBox(it.part);
-  if (it.part !== 'neck') { svg.setAttribute('viewBox', `${x - 8} ${y - 8} ${w + 16} ${h + 16}`); return svg; }
+  const NS = 'http://www.w3.org/2000/svg';
+  if (upright && it.part !== 'neck') {
+    // la posición girada 90°, con sus números derechos
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('transform', 'rotate(90)');
+    g.append(...svg.childNodes);
+    svg.append(g);
+    g.querySelectorAll('.pos text').forEach((t) => {
+      const fs = parseFloat(t.style.fontSize) || 14;
+      const tx = Number(t.getAttribute('x'));
+      const ty = Number(t.getAttribute('y')) - fs * 0.36;
+      t.setAttribute('transform', `rotate(-90 ${tx} ${ty})`);
+    });
+    svg.setAttribute('viewBox', `${-(y + h) - 8} ${x - 8} ${h + 16} ${w + 16}`);
+    return svg;
+  }
+  if (it.part !== 'neck' || upright) { svg.setAttribute('viewBox', `${x - 8} ${y - 8} ${w + 16} ${h + 16}`); return svg; }
   // el mástil se acuesta para aprovechar la pantalla: cejuela a la izquierda, 1ra cuerda arriba
   // (sus números ya vienen girados para leerse así)
-  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  const g = document.createElementNS(NS, 'g');
   g.setAttribute('transform', 'rotate(-90)');
   g.append(...svg.childNodes);
   svg.append(g);
@@ -236,7 +253,7 @@ function show() {
   const body = vz.querySelector('.vz-body');
   const src = svgOf(fig);
   let node;
-  if (src) node = nodeOf(it);
+  if (src) node = nodeOf(it, { upright: body.clientHeight > body.clientWidth * 1.1 });
   else {
     node = new Image();
     node.src = fig.currentSrc || fig.src;

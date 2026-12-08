@@ -33,9 +33,10 @@ export function sheetOpts(kind, root, type) {
   return { data, opts };
 }
 
-export const infoSheet = (kind, root, type) => {
+// extra: opciones de dibujo que se suman (circles: las notas de un arpegio en círculos, en las vistas previas)
+export const infoSheet = (kind, root, type, extra = {}) => {
   const { opts } = sheetOpts(kind, root, type);
-  return { svg: sheetSvg(opts), display: opts.display };
+  return { svg: sheetSvg({ ...opts, ...extra }), display: opts.display };
 };
 // Abre Información en esa escala o ese arpegio (la sección lee la elección de la dirección al cargar)
 export const infoHref = (kind, root, type) => `?k=${kind}&r=${root}&t=${type}#/info`;

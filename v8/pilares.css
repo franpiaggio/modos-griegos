@@ -80,7 +80,8 @@
 .pl-table.modes { margin: 8px 0 12px; }
 .pl-table.modes th { text-align: left; }
 .pl-table .mk { background: #fdf0e1; font-weight: 700; color: #9a5a14; }
-.pl-ext { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 14px 20px; align-items: start; margin: 10px 0 16px; }
+@media (max-width: 640px) { .pl-table th, .pl-table td { padding: 5px 6px; } .pl-table { font-size: 12.5px; } }
+.pl-ext { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 14px 20px; align-items: center; margin: 10px 0 16px; }
 .pl-ext .ext td.res { font-weight: 700; background: #fbf4fa; }
 .pl-ext .iv { color: var(--muted); font-weight: 600; }
 .pl-ext-side { display: grid; gap: 8px; justify-items: center; }
@@ -272,8 +273,10 @@ body.hands .pl-sec > p, body.hands .pl-ul, body.hands .pl-tasks label, body.hand
 .hj-bpm small { color: var(--muted); font-size: 12px; margin-right: 4px; }
 .hj-subs button { display: inline-flex; align-items: center; gap: 6px; }
 .hj-subs b { font-size: 15px; font-weight: 600; }
-/* opciones del reproductor: una línea chica y tranquila debajo de los controles */
-.hj-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 8px; padding: 0 2px; }
+/* ajustes del reproductor (subdivisión y opciones): una línea arriba del panel fijo, que se va al bajar */
+.hj-setup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 10px 0 10px; }
+.hj-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 0 2px; }
+.hj-lbl { display: none; }
 .hj-loop { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
 .hj-loop input { margin: 0; accent-color: var(--ink); }
 .hj-pdf { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; }
@@ -302,6 +305,15 @@ body.hands .pl-sec > p, body.hands .pl-ul, body.hands .pl-tasks label, body.hand
   .hj-neck svg { max-height: 132px; }
   .hj-pdf span { display: none; }
   .hj-loop { font-size: 12.5px; }
+  /* celular: Escuchar ocupa el ancho que deja el tempo; ajustes más juntos */
+  .hj-ctl { flex-wrap: nowrap; }
+  .hj-ctl .primary { flex: 1; min-width: 0; }
+  .hj-setup { gap: 8px 10px; margin: 8px 0; }
+  /* sin los nombres de las figuras, la subdivisión lleva su rótulo */
+  .hj-lbl { display: inline; font-size: 12.5px; color: var(--muted); }
+  .hj-opts { gap: 2px 14px; }
+  .hj-fold { font-size: 12.5px; }
+  .hj-neck { margin-top: 8px; padding: 4px 4px 0; }
 }
 
 /* ---------- hojas del programa dentro de la sección o del ejercicio ---------- */
@@ -355,3 +367,21 @@ body.hands .pl-sec > p, body.hands .pl-ul, body.hands .pl-tasks label, body.hand
   .sh-body { padding: 0 8px 12px; }
   .sh-body .hj-panel { margin: 0 -8px 10px; padding: 8px; }
 }
+
+/* Pilar 3: notas marcadas en las tablas (Si en rojo, Fa en azul) */
+.pl-table td.hl-r { color: #C8253F; font-weight: 700; }
+.pl-table td.hl-b { color: #2F5C9E; font-weight: 700; }
+/* círculo de quintas grande y centrado, mayores y menores en dos colores */
+.pl-fig.circle { display: flex; flex-direction: column; align-items: center; margin: 14px auto; }
+.pl-fig.circle .viz { width: 100%; max-width: 440px; height: auto; }
+.pl-fig.circle figcaption { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; text-align: center; }
+.pl-fig.circle figcaption > span:last-child { flex-basis: 100%; }
+.cf-key { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.cf-key i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.cf-key i.maj { background: #C8325A; }
+.cf-key i.min { background: #E0892A; }
+.cf.duo .cf-ring { stroke: #F9DEE6; }
+.cf.duo .cf-ring.in { stroke: #FCEAD4; }
+.cf.duo .cf-n { fill: #A8254A; font-weight: 700; }
+.cf.duo .cf-n.in { fill: #9C5410; font-weight: 600; }
+.pl-chords.by4 { max-width: calc(4 * 112px + 3 * 8px + 4px); margin-inline: auto; row-gap: 14px; }

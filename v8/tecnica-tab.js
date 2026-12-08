@@ -59,8 +59,10 @@ export function tabSvg(ev, { title = '' } = {}) {
   const step = 28;
   let x = 20;
   const items = [];
+  // la barra de compás va justo en el medio entre la nota anterior y la siguiente (18 px de cada lado),
+  // así no pisa los números de dos cifras
   ev.forEach((e, i) => {
-    if (e.bar) { items.push({ bar: true, x: x - step / 2 + 4 }); x += 8; return; }
+    if (e.bar) { items.push({ bar: true, x: x + 4 }); x += 8; return; }
     items.push({ ...e, x, i });
     x += step;
   });

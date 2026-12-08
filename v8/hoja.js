@@ -47,16 +47,64 @@ function posRows(h) {
     return { h: `Posición ${i + 1}`, tab: seq.map((m) => `${m.s}-${m.f}`).join(' '), pos: [h.pos, i] };
   });
 }
-function rowsOf(h) {
+// ---------------------------------------------------------------- tramos: la figura que suena
+// Cada indicación de la hoja (C7M, Dm Dórico, Posición 2...) abre un tramo; el mástil muestra solo las notas del
+// tramo que suena, con su tónica marcada, y cambia cuando la hoja pasa a otra figura.
+const LET = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const IV12 = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
+const CHORD_SUF = /^(m|M|7|7M|m7|m7b5|ø|dim7?|°)?(\/[A-G][#b]?)?$/;
+const MODE_RE = /jónico|dórico|frigio|lidio|mixolidio|eólico|locrio/i;
+const MODE_MIN = /dórico|frigio|eólico|locrio/i;
+const pcOf = (s, f) => (OPEN_MIDI[s] + f) % 12;
+// Las hojas de posiciones de la pentatónica (Pilar 1) están en Do mayor / La menor, con la convención del programa
+function scaleCtx(m) {
+  const id = m ? stem(m) : '';
+  if (/pentatonica-(mayor|menor)/.test(id)) return { maj: 0, min: 9, add: {} };
+  if (/blue-note/.test(id)) return { min: 9, add: { 3: F.COL.blue } };
+  if (/pentatonica-mixolidia/.test(id)) return { min: 9, add: { 1: F.COL.mixo } };
+  return null;
+}
+// Qué figura abre una indicación: un acorde (su arpegio o una escala sobre él), un modo o una posición
+function figOf(label, ctx) {
+  if (!label) return null;
+  if (/^Posici/.test(label)) return ctx ? { kind: 'pos' } : null;
+  const t = label.includes('·') ? label.split('·').pop().trim() : label;
+  const m = t.match(/^([A-G])([#b]?)(\S*)/);
+  if (!m || !CHORD_SUF.test(m[3])) return null;
+  const pc = (LET[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12;
+  return MODE_RE.test(label) ? { kind: 'mode', pc, minor: MODE_MIN.test(label) } : { kind: 'chord', pc };
+}
+// Marca de una nota según la figura: tónica en círculo (mayor) o cuadrado (menor), notas agregadas en su color
+function markOf(s, f, fig, ctx) {
+  const pc = pcOf(s, f);
+  if (fig?.kind === 'chord') return pc === fig.pc ? { s, f, color: F.COL.maj, label: '1' } : { s, f, shape: 'num', label: IV12[(pc - fig.pc + 12) % 12] };
+  if (fig?.kind === 'mode' && pc === fig.pc) return fig.minor ? { s, f, shape: 'sq', color: F.COL.min, label: '' } : { s, f, color: F.COL.maj, label: '' };
+  if (fig?.kind === 'pos') {
+    if (pc === ctx.maj) return { s, f, color: F.COL.maj, label: '' };
+    if (pc === ctx.min) return { s, f, shape: 'sq', color: F.COL.min, label: '' };
+    if (ctx.add[pc]) return { s, f, color: ctx.add[pc], label: '' };
+  }
+  return { s, f, shape: 'num', label: '' };
+}
+
+function rowsOf(h, m) {
   const raw = h.pos ? posRows(h) : h.pages.flatMap((pg, p) => pg.map((r, k) => ({ ...r, page: h.pages.length > 1 && k === 0 ? p + 1 : 0 })));
-  return raw.map((r) => {
+  const ctx = scaleCtx(m);
+  const segs = [];
+  let seg = null; // un tramo con figura sigue en el renglón siguiente hasta la próxima indicación
+  const rows = raw.map((r) => {
     const ev = parseTab(r.tab);
     const notes = ev.map((e, i) => ({ e, i })).filter(({ e }) => !e.bar && e.notes);
-    // notas distintas del renglón (para dibujarlas en el mástil)
-    const seen = new Map();
-    notes.forEach(({ e }) => e.notes.forEach((n) => n.f !== null && seen.set(`${n.s}-${n.f}`, { s: n.s, f: n.f })));
-    return { ...r, ev, notes, all: [...seen.values()] };
+    if (!seg?.fig) seg = null;
+    notes.forEach((n) => {
+      const fig = figOf(n.e.ann, ctx);
+      if (fig || !seg) { seg = { fig, label: fig ? n.e.ann : '', notes: new Map() }; segs.push(seg); }
+      n.seg = segs.length - 1;
+      n.e.notes.forEach((x) => x.f !== null && seg.notes.set(`${x.s}-${x.f}`, { s: x.s, f: x.f }));
+    });
+    return { ...r, ev, notes };
   });
+  return { rows, segs, ctx };
 }
 // Páginas de la hoja original: solo en la copia local (material/ no se publica)
 function originals(m, h) {
@@ -70,7 +118,8 @@ function tabRow(r, k, title) {
   let svg = tabSvg(r.ev, { title });
   const [, w, hh] = svg.match(/viewBox="0 0 (\d+) (\d+)"/).map(Number);
   // sin indicaciones arriba ni subdivisiones abajo: se recorta el aire que tabSvg les reserva
-  const cut = svg.includes('tb-ann') ? 0 : 24;
+  // (sin nada arriba de la 1ra cuerda se recorta más, así el título del renglón queda pegado a la tablatura)
+  const cut = svg.includes('tb-ann') ? 0 : svg.includes('tb-mark') || svg.includes('tb-bend') ? 18 : 32;
   svg = svg.replace(`viewBox="0 0 ${w} ${hh}"`, `viewBox="0 ${cut} ${w} ${hh - cut - 14}"`).replace(`height="${hh}"`, `height="${hh - cut - 14}"`);
   return `<section class="hj-row" data-r="${k}">
     ${r.page ? `<p class="hj-page">Página ${r.page}</p>` : ''}${r.h ? `<h3>${esc(r.h)}</h3>` : ''}
@@ -98,20 +147,23 @@ function syncPlay(box, on) {
 function mount(box, m, { full = false } = {}) {
   stopHoja();
   const h = hojaOf(m);
-  const rows = rowsOf(h);
+  const { rows, segs, ctx } = rowsOf(h, m);
   const c = cfg();
   const orig = originals(m, h);
   box.innerHTML = `${orig.length ? `<div class="hj-views" role="group" aria-label="Ver la hoja"><button data-hj-view="tab" aria-pressed="true">Tablatura que suena</button><button data-hj-view="orig" aria-pressed="false">Hoja original</button></div>` : ''}
-    <div class="hj-panel${c.pin ? '' : ' is-free'}${c.neck ? '' : ' no-neck'}">
-      <div class="hj-ctl">
-        <button class="primary" data-hj-play aria-pressed="false">${ICON.play}<span>Escuchar</span></button>
-        <div class="hj-bpm" role="group" aria-label="Tempo"><button class="ib sm" data-hj-bpm="-5" aria-label="Más lento">−</button><output data-hj-bpmv>${c.bpm}</output><small>bpm</small><button class="ib sm" data-hj-bpm="5" aria-label="Más rápido">+</button></div>
-        <div class="seg hj-subs" role="group" aria-label="Subdivisión">${SUBS.map(([v, t, g]) => `<button data-hj-sub="${v}" aria-pressed="${v === c.sub}" title="${t}"><b>${g}</b><span>${t}</span></button>`).join('')}</div>
-      </div>
+    <!-- ajustes (se van al bajar) y, fijo arriba, lo que se usa mientras suena: escuchar, tempo y el mástil -->
+    <div class="hj-setup">
+      <span class="hj-lbl">Subdivisión</span><div class="seg hj-subs" role="group" aria-label="Subdivisión">${SUBS.map(([v, t, g]) => `<button data-hj-sub="${v}" aria-pressed="${v === c.sub}" title="${t}"><b>${g}</b><span>${t}</span></button>`).join('')}</div>
       <div class="hj-opts">
         <label class="hj-loop"><input type="checkbox" data-hj-loop ${c.loop ? 'checked' : ''}> Repetir</label>
         <label class="hj-loop" title="El mástil y los controles quedan a la vista mientras bajás por la tablatura"><input type="checkbox" data-hj-pin ${c.pin ? 'checked' : ''}> Mástil fijo</label>
         <button class="hj-fold" data-hj-fold aria-expanded="${c.neck}">${FOLD}<span>${foldLabel(c.neck)}</span></button>
+      </div>
+    </div>
+    <div class="hj-panel${c.pin ? '' : ' is-free'}${c.neck ? '' : ' no-neck'}">
+      <div class="hj-ctl">
+        <button class="primary" data-hj-play aria-pressed="false">${ICON.play}<span>Escuchar</span></button>
+        <div class="hj-bpm" role="group" aria-label="Tempo"><button class="ib sm" data-hj-bpm="-5" aria-label="Más lento">−</button><output data-hj-bpmv>${c.bpm}</output><small>bpm</small><button class="ib sm" data-hj-bpm="5" aria-label="Más rápido">+</button></div>
       </div>
       <div class="hj-neck"></div>
     </div>
@@ -122,7 +174,7 @@ function mount(box, m, { full = false } = {}) {
     </div>
     ${orig.length ? `<div class="hj-pane hj-orig" data-pane="orig" hidden>${orig.map((src, i) => `<img src="${esc(src)}" alt="${esc(m.title)}${orig.length > 1 ? `, página ${i + 1}` : ''}" loading="lazy">`).join('')}
       <a class="hj-pdf" href="${esc(m.file)}" target="_blank" rel="noopener">${icon('pdf')}<span>Abrir el archivo original</span></a></div>` : ''}`;
-  cur = { box, m, h, rows, timer: null, srcs: [], vis: [], r: 0, full };
+  cur = { box, m, h, rows, segs, ctx, timer: null, srcs: [], vis: [], r: 0, full };
   box.querySelector('.hj-row')?.classList.add('cur');
   drawNeck(0, null);
   box.onclick = onClick;
@@ -214,14 +266,22 @@ function drawNeck(r, n) {
   const box = cur.box.querySelector('.hj-neck');
   if (!row || !box) return;
   const hot = new Set((n?.e.notes || []).filter((x) => x.f !== null).map((x) => `${x.s}-${x.f}`));
-  // la nota que suena lleva un recuadro rojo; en las posiciones conserva su marca (dedo, tónica en círculo o cuadrado)
+  // solo la figura que suena (el tramo de la nota, o el primero del renglón); la nota que suena lleva un recuadro
+  // rojo y conserva su marca (tónica en círculo o cuadrado, dedo, intervalo del arpegio)
+  const seg = row.pos ? null : cur.segs[(n || row.notes[0])?.seg];
+  if (!row.pos && !seg) { box.innerHTML = ''; return; }
   const marks = row.pos
     ? F.posMarks(...row.pos).map((mk) => (hot.has(`${mk.s}-${mk.f}`) ? { ...mk, hot: true } : mk))
-    : row.all.map((x) => (hot.has(`${x.s}-${x.f}`) ? { s: x.s, f: x.f, color: ON, label: String(x.f), hot: true } : { s: x.s, f: x.f, shape: 'num', label: '' }));
+    : [...seg.notes.values()].map(({ s, f }) => {
+      const mk = markOf(s, f, seg.fig, cur.ctx);
+      if (!hot.has(`${s}-${f}`)) return mk;
+      // sin figura (ejercicios sin indicación) la nota que suena además se pinta, para que se vea entre las otras
+      return seg.fig ? { ...mk, hot: true } : { s, f, color: ON, label: String(f), hot: true };
+    });
   const fs = marks.map((x) => x.f);
   const lo = Math.min(...fs), hi = Math.max(...fs);
   const from = lo === 0 ? 0 : Math.max(0, lo - 1);
-  box.innerHTML = V.fretboard(marks, { names: stringNames(), label: row.h || cur.m.title, from, to: Math.max(hi, from + 4) });
+  box.innerHTML = V.fretboard(marks, { names: stringNames(), label: seg?.label || row.h || cur.m.title, from, to: Math.max(hi, from + 4) });
 }
 function highlight(r, i) {
   cur.box.querySelectorAll('.hj-rows .tb-n.on').forEach((t) => t.classList.remove('on'));

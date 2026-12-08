@@ -39,9 +39,10 @@ export function bindPreviews(el) {
     if (was) return;
     b.setAttribute('aria-expanded', 'true');
     const [kind, r, id] = b.dataset.pv.split(':');
-    const { svg, display } = infoSheet(kind, Number(r), id);
+    // en un arpegio todas las notas van en círculos: así no parecen notas de la escala (Pilar 4, inciso 3)
+    const { svg, display } = infoSheet(kind, Number(r), id, { circles: kind === 'arpegio' });
     const panel = scope.querySelector('.pv-panel');
-    panel.innerHTML = `<figure class="pv-fig">${svg}<figcaption>${esc(display)}</figcaption></figure>
+    panel.innerHTML = `<figure class="pv-fig">${svg}<figcaption>${esc(display)}<small class="pv-hint">Tocá la hoja para verla en grande</small></figcaption></figure>
       <div class="pv-act">
         <button type="button" class="plain sm" data-pv-full>${EXPAND}<span>Pantalla completa</span></button>
         <a class="plain sm" href="${infoHref(kind, r, id)}" title="Abre la sección Información con esta ${kind === 'arpegio' ? 'figura' : 'escala'}">${icon('info')}<span>Escuchar y cambiar de tónica</span>${ICON.next}</a>

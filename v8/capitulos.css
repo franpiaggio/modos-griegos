@@ -285,6 +285,7 @@ body.hands .tl { min-height: 40px; }
   .cap-home .cp-n { width: 32px; height: 32px; font-size: 15px; }
   .cap-home .cap-path::before { left: 15px; }
   .cp-quick { padding: 0 14px 12px; }
+  .cp-item .cp-quick a { min-height: 36px; padding-top: 0; padding-bottom: 0; }
   .cap-home .cp-body b { font-size: 17px; }
   .lg-got:not(.none) { display: none; }
   .lg-got.none { display: none; }

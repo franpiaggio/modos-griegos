@@ -88,7 +88,8 @@ export function clock(items, { label = 'Reloj cromático', pairs = [], polygon =
 // ---------------------------------------------------------------- círculo de quintas
 // names: nombres de las 12 tónicas mayores en orden de quintas desde Do; minors: sus relativas menores.
 // marks: [{ pos: 0..11 (orden de quintas), ring: 'out' | 'in', color, label }], arrows: [[pos1, pos2, color, ring]]
-export function fifths(names, minors, { marks = [], arrows = [], label = 'Círculo de quintas', size = 260 } = {}) {
+// duo: anillo de afuera (tonalidades mayores) y de adentro (relativas menores) en dos colores distintos
+export function fifths(names, minors, { marks = [], arrows = [], label = 'Círculo de quintas', size = 260, duo = false } = {}) {
   const c = size / 2, Ro = size / 2 - 22, Ri = Ro - 40;
   const pt = (p, r) => [c + r * Math.sin((p * Math.PI) / 6), c - r * Math.cos((p * Math.PI) / 6)];
   const mk = (p, ring) => marks.find((m) => m.pos === p && (m.ring || 'out') === ring);
@@ -113,7 +114,7 @@ export function fifths(names, minors, { marks = [], arrows = [], label = 'Círcu
         : txt(x, y + 4, nm, `class="cf-n${ring === 'in' ? ' in' : ''}"`);
     });
   }
-  return svg(size, size, label, body, 'cf');
+  return svg(size, size, label, body, duo ? 'cf duo' : 'cf');
 }
 
 // ---------------------------------------------------------------- barra de tonos y semitonos
