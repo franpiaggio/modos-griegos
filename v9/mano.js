@@ -1,8 +1,9 @@
-import {store, prefs} from './ui.js';
+import {store, prefs, onOrientation} from './ui.js';
 import {PREF, noteName, OPEN_MIDI} from './theory.js';
-import {fingerings} from './digitacion.js';
+import {fingerings, hasWrittenFingers} from './digitacion.js';
 
-export const handButton = `<button type="button" class="hand-toggle" data-hand aria-label="Mostrar digitación de la mano" title="Ver digitación de la mano" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 12V5.6a1.6 1.6 0 0 1 3.2 0V11 3.7a1.65 1.65 0 0 1 3.3 0v7.4-6a1.55 1.55 0 0 1 3.1 0v7.1-4.3a1.45 1.45 0 0 1 2.9 0v6.4c0 5-2.3 7.4-6.7 7.4-3.1 0-4.7-1.3-6.1-3.4L3.7 13c-1.1-1.8.9-3.4 2.3-2l1.5 1.6Z"/></svg><span>Mano</span></button>`;
+export const handPath=`<path d="M7.5 12V5.6a1.6 1.6 0 0 1 3.2 0V11 3.7a1.65 1.65 0 0 1 3.3 0v7.4-6a1.55 1.55 0 0 1 3.1 0v7.1-4.3a1.45 1.45 0 0 1 2.9 0v6.4c0 5-2.3 7.4-6.7 7.4-3.1 0-4.7-1.3-6.1-3.4L3.7 13c-1.1-1.8.9-3.4 2.3-2l1.5 1.6Z"/>`;
+export const handButton = `<button type="button" class="hand-toggle" data-hand aria-label="Mostrar digitación de la mano" title="Ver digitación de la mano" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${handPath}</svg><span>Mano</span></button>`;
 
 // Ilustración vectorial original. Palma de la mano que pisa, con pulgar y
 // cuatro dedos independientes. Es estable al tocar, solo cambian las marcas.
@@ -48,14 +49,24 @@ function digitAt(event,i) {
 // La digitación se calcula al abrir la vista y al cambiar la secuencia,
 // nunca en cada fotograma. Cada renglón respeta sus indicaciones.
 function suggest(events,options){
-  if(!options.rows)return fingerings(events,options);
+  const plan=[];
+  const append=(seq,opts)=>{
+    const prescribed=hasWrittenFingers(seq,opts);
+    const digits=fingerings(seq,opts);
+    for(const [i,ds] of digits.entries()) {
+      const inferred=seq[i].notes?.some((n,j)=>n.f>0 && !digitAt(seq[i],j) && !(ds.length===1 && prescribed));
+      plan.push({ds,inferred});
+    }
+  };
+  if(!options.rows){append(events,options);return plan;}
   let k=0,heading='';
-  return options.rows.flatMap(row=>{
+  options.rows.forEach(row=>{
     const seq=events.slice(k,k+row.length);
     k+=row.length;
     heading=row.heading || heading;
-    return fingerings(seq,{...options,heading});
+    append(seq,{...options,heading});
   });
+  return plan;
 }
 export function bindHand(button,before,events=[],options={}){
   const id='fingering-'+(++serial);
@@ -92,12 +103,15 @@ export function bindHand(button,before,events=[],options={}){
     const event=object?current:events[index];
     const notes=event?.notes||[];
     if(index>=0)latest=index;
-    suggested ||= suggest(events,options);
-    const fingers=notes.map((p,j)=>p.f>0?(digitAt(event,j)||suggested[index]?.[j]||fingerings([event])[0]?.[j]||1):0);
-    const key=JSON.stringify([notes.map(p=>[p.s,p.f,p.name]),fingers,mirrored,prefs.notation,notes.map((_,i)=>digitAt(event,i))]);
+    if(!suggested){
+      suggested=suggest(events,options);
+      options.onFingering?.(suggested);
+    }
+    const fingers=notes.map((p,j)=>p.f>0?(digitAt(event,j)||suggested[index]?.ds[j]||fingerings([event])[0]?.[j]||1):0);
+    const inferred=object ? notes.some((p,j)=>p.f>0&&!digitAt(event,j)) : suggested[index]?.inferred;
+    const key=JSON.stringify([notes.map(p=>[p.s,p.f,p.name]),fingers,mirrored,prefs.notation,inferred]);
     if(key===prevKey)return;
     prevKey=key;
-    const inferred=notes.some((p,j)=>p.f>0&&!digitAt(event,j));
     const isOpen=notes.length&&notes.every(n=>n.f===0);
     digits.forEach((el,i)=>{
       el.classList.toggle('on',fingers.includes(i+1));
@@ -130,15 +144,12 @@ export function bindHand(button,before,events=[],options={}){
     visible(panel.hidden);
     store.set(flag,!panel.hidden);
   }
-  function orientation(e){
-    if(!panel.hidden&&e.target.closest?.('[data-view3="left"],[data-view3="reset"]'))queueMicrotask(paint);
-  }
+  const stopOrientation=onOrientation(paint);
   button.addEventListener('click',toggle);
-  document.addEventListener('click',orientation,true);
   visible(!!store.get(flag,new URLSearchParams(globalThis.location?.search||'').get('mano')==='1'));
   return {
     show(value){ current=value;paint(); },
     setEvents(value){events=value;current=0;suggested=null;latest=-1;prevKey='';paint();},
-    destroy(){button.removeEventListener('click',toggle);document.removeEventListener('click',orientation,true);panel.remove();}
+    destroy(){button.removeEventListener('click',toggle);stopOrientation();panel.remove();}
   };
 }

@@ -24,6 +24,18 @@ export const store = {
   },
 };
 
+// Técnica puede mostrar a la vez un ejercicio y la hoja del programa.
+// Cambiar de mano debe reflejar ambos diagramas, incluso si están en pausa.
+const orientation=new Set();
+export function onOrientation(fn) {
+  orientation.add(fn);
+  return ()=>orientation.delete(fn);
+}
+export function setOrientation(left) {
+  store.set('neck.left',!!left);
+  orientation.forEach(fn=>fn(!!left));
+}
+
 // Preferencias globales (las comparten todas las secciones)
 export const prefs = Object.assign({ tonic: 'negra', labels: 'finger', notation: 'latin', neck: 'on', sound: 'nylon', libre: 'off', mano: 'off' }, store.get('settings', {}));
 const listeners = new Set();

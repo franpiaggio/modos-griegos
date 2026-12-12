@@ -1,7 +1,7 @@
 // Una sola proyección para explorar, resolver la práctica y escuchar tablaturas.
 // Los puntos son los mismos que en 2D. Solo se crea el lienzo al elegir 3D.
 import { geometry, drawNeck, fret, clamp } from './diapason.js';
-import { prefs, store, toast } from './ui.js';
+import { prefs, store, toast, onOrientation, setOrientation } from './ui.js';
 import { noteName, PREF, OPEN_PC } from './theory.js';
 
 const icon = d => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>';
@@ -277,11 +277,8 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
   plane.onpointerleave=e=>{ if(!suppress && e.pointerType==='mouse')down=null; };
   plane.ondblclick=e=>{if(!suppress && !e.target.closest('button'))resetView();};
   angleButton.onclick=()=>view.angle===0 && view.turn===0?resetView():rotate(0,0);
-  leftButton.onclick=()=>{
-    left=!left;
-    store.set('neck.left',left);
-    request();
-  };
+  const stopOrientation=onOrientation(value=>{ left=value;request(); });
+  leftButton.onclick=()=>setOrientation(!left);
   get('[data-view3="reset"]').onclick=resetView;
 
   function wide() {
@@ -381,6 +378,7 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
   refresh();
   return {set,refresh,destroy(){
     disposed=true;
+    stopOrientation();
     resize?.disconnect();theme.disconnect();
     window.removeEventListener('resize',request);
     if(frame)cancelAnimationFrame(frame);

@@ -3,8 +3,8 @@
 // tocar una hoja, el reproductor con la tablatura, el mástil con la nota que suena, tempo y subdivisión. En la copia
 // local, la hoja original (las páginas del PDF) está al lado de la tablatura. Las hojas de posiciones (diagramas) se
 // muestran con las figuras del programa y se tocan subiendo y bajando cada posición.
-import { esc, ICON, store, prefs } from './ui.js';
-import { handButton, bindHand } from './mano.js';
+import { esc, ICON, store, prefs, onOrientation } from './ui.js';
+import { handPath, handButton, bindHand } from './mano.js';
 import { tapper } from './tecnica-metro.js';
 import { icon } from './icons.js';
 import * as audio from './audio.js';
@@ -345,7 +345,11 @@ function mount(box,m,options={}) {
     const clickBtn=box.querySelector('[data-hj-click]');
     const phase=box.querySelector('.hj-phase');
     chooser.value=mode;
-    cur.hand=bindHand(box.querySelector('[data-hand]'), box.querySelector('.hj-boards'),seq.map(n=>n.e),{exercise:m.id,...options,rows:rows.map(r=>({heading:r.h,length:r.notes.length}))});
+    const stopOrientation=onOrientation(left=>box.querySelector('.hj-neck')?.classList.toggle('mirror',left));
+    cur.hand=bindHand(box.querySelector('[data-hand]'), box.querySelector('.hj-boards'),seq.map(n=>n.e),{
+      exercise:m.id, ...options, rows:rows.map(r=>({heading:r.h,length:r.notes.length})),
+      onFingering:drawDigits
+    });
     syncNeckVisibility();
     display(0, false);
     box.onclick = onClick;
@@ -388,6 +392,7 @@ function mount(box,m,options={}) {
       pauseSheet();
       players.delete(box);
       window.removeEventListener('keydown',onKey,true);
+      stopOrientation();
       cur.hand.destroy();
       cur.neck?.destroy();
       box.onclick=null;
@@ -570,13 +575,44 @@ function mount(box,m,options={}) {
       if (x < 5 || x > box.clientWidth - 40) box.scrollLeft += x - box.clientWidth / 2;
     }
   }
+  // La fila de dedos anticipa el siguiente movimiento. Se crea al abrir Mano
+  // y usa las coordenadas de la propia tab, incluidos los compases y acordes.
+  function drawDigits(plan) {
+    cur.elements.forEach((el,r)=>{
+      const {notes}=cur.rows[r];
+      const tab=el.querySelector('.hj-tab');
+      if(!notes.length || !tab) return;
+      const height=22*Math.max(1,...notes.map(n=>n.e.notes.length))+4;
+      const width=Number(tab.querySelector('svg').getAttribute('width'));
+      const line=document.createElement('div');
+      line.className='hj-digits';
+      line.innerHTML=`<svg viewBox="0 0 ${width} ${height}" aria-label="Digitación de la mano que pisa" role="img">
+        <g transform="translate(0 5) scale(.72)" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" fill="none">
+          ${handPath}
+        </g>
+        ${notes.map(n=>{
+          const x=Number(n.column.getAttribute('x'))+14;
+          const digits=plan[n.index].ds.map((d,i)=>n.e.notes[i].f===null?'×':d);
+          if(!digits.length)digits.push('–');
+          const hint=n.e.rest?'Silencio':digits.every(d=>d===0)?'Al aire':(digits.length>1?'Dedos ':'Dedo ')+digits.join(' · ');
+          return `<g class="hj-digit${n===cur.lit?' on':''}" data-i="${n.i}">
+            <title>${hint} · Tocar este paso</title><rect x="${x-14}" y="0" width="28" height="${height}" fill="transparent"/>
+            ${digits.map((d,j)=>`<circle cx="${x}" cy="${13+22*j}" r="9"/><text x="${x}" y="${17+22*j}">${d}</text>`).join('')}
+          </g>`;
+        }).join('')}</svg>`;
+      tab.append(line);
+      line.querySelectorAll('.hj-digit').forEach((node,i)=>{notes[i].finger=node;});
+    });
+  }
   function highlight(n) {
     cur.lit?.glyphs.forEach(t => t.classList.remove('on'));
     cur.lit?.column.classList.remove('on');
+    cur.lit?.finger?.classList.remove('on');
     cur.lit = n;
     if (!n) return;
     n.glyphs.forEach(t => t.classList.add('on'));
     n.column.classList.add('on');
+    n.finger?.classList.add('on');
     const tab = n.column.closest('.hj-tab');
     if (tab && tab.scrollWidth > tab.clientWidth) {
       const x = n.column.getBoundingClientRect().left - tab.getBoundingClientRect().left;
@@ -877,18 +913,13 @@ function mount(box,m,options={}) {
       syncNeckVisibility();
       return;
     }
-    if (b?.dataset.view3 === 'left' || b?.dataset.view3 === 'reset' || b?.hasAttribute('data-neck3d')) {
-      cur.hand.show(cur.index);
-      box.querySelector('.hj-neck').classList.toggle('mirror', !!store.get('neck.left', false));
-      return;
-    }
     const fret = e.target.closest('.hj-fret');
     if (fret) {
       const i = Number(fret.dataset.pick);
       focusFret(i);
       return pickOnNeck(i);
     }
-    const hit = e.target.closest('.tb-n,.hj-hit');
+    const hit = e.target.closest('.tb-n,.hj-hit,.hj-digit');
     const row = e.target.closest('.hj-row');
     if (!row) return;
     const notes = cur.rows[Number(row.dataset.r)].notes;
@@ -896,6 +927,7 @@ function mount(box,m,options={}) {
     if (!n) return;
     if (cur.selecting) return selectEdge(n.index);
     if (!inRange(n.index)) clearRange();
+    if (hit?.classList.contains('hj-digit')) return preview(n.index);
     if (hit) start(n.index);
     else preview(n.index, false);
   }

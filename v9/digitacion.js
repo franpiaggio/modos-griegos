@@ -7,6 +7,10 @@ const digit = x => digits.includes(Number(x)) ? Number(x) : 0;
 
 // En los ejercicios cromáticos el par de dedos es parte de la consigna.
 // El resto de las indicaciones se obtiene de la geometría de cada frase.
+export function hasWrittenFingers(seq, { variant, heading } = {}) {
+  const name=id(variant), title=String(heading || variant?.label || seq[0]?.ann || '');
+  return /^(?:2n-)?[1-4]-?[1-4]$|^1234/.test(name) || /dedos\s+[1-4]\s*[-–]\s*[1-4]/i.test(title);
+}
 function written(seq, { exercise, variant, heading }) {
   const ex = id(exercise), name = id(variant);
   const title = String(heading || variant?.label || seq[0]?.ann || '');

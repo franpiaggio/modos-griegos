@@ -20,7 +20,7 @@ La práctica sobre el diapasón compara la cuerda y el traste. En las tablaturas
 
 Desde la portada, **Diapasón 3D** abre un instrumento de seis cuerdas y 24 trastes. Para cambiar de zona, tocá el mapa inferior o usá los controles del rango. Arrastrá el instrumento para girarlo. El botón **3D** de las prácticas de diapasón, la Biblioteca y las tablaturas mantiene las notas del gráfico plano. La vista sigue la reproducción y se puede invertir para zurdos.
 
-**Mano** abre una guía ilustrada sincronizada con cada posición. Señala el dedo que pisa, la cuerda y el traste, también con el mástil 3D y en modo zurdo. Las cifras del 1 al 4 corresponden al índice, medio, anular y meñique. El 0 indica cuerda al aire. La guía prioriza las indicaciones del programa. Cuando estima el dedo a partir de la frase, lo identifica como **Digitación sugerida**.
+**Mano** abre una guía ilustrada sincronizada con cada posición. En las tablaturas, la fila inferior anticipa los dedos que siguen. Tocá una de sus cifras para oír ese paso y ver su posición en pausa. Señala el dedo que pisa, la cuerda y el traste, también con el mástil 3D y en modo zurdo. Las cifras del 1 al 4 corresponden al índice, medio, anular y meñique. El 0 indica cuerda al aire. La guía prioriza las indicaciones del programa. Cuando estima el dedo a partir de la frase, lo identifica como **Digitación sugerida**.
 
 [Probar la mano en un ejercicio de cromatismo](https://franpiaggio.github.io/modos-griegos/v9/?prueba=1&mano=1#/capitulos/p5/s2/practica) · [Referencia de numeración de los dedos](https://www.classicalguitarcorner.com/guitar-finger-numbers/)
 
