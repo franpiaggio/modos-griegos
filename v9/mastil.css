@@ -24,15 +24,30 @@ body button.neck-toggle[data-neck3d] svg.ico,.neck-scene .nd-controls button svg
   background:#211a16;
 }
 .nd-surface canvas,.nd-points{position:absolute;inset:0;width:100%;height:100%;display:block}
-.nd-points{pointer-events:none}
+.nd-points,.nd-strings{pointer-events:none}
+.nd-strings span{
+  position:absolute;display:flex;align-items:baseline;gap:4px;justify-content:center;
+  width:39px;height:18px;line-height:18px;border-radius:5px;background:#131315ed;
+  transform:translate(-50%,-50%);color:#fffaf3;font-size:11px;font-variant-numeric:tabular-nums;
+}
+.nd-strings b{font-weight:700}
+.nd-strings i{font-weight:500;font-style:normal;color:#d5c8b5}
+.nd-strings span.on{background:#fff1a8;color:#171412}
+.nd-strings span.on i{color:inherit}
+.nd-surface.strumming,.nd-surface.strumming button{cursor:crosshair}
+.neck-compact .nd-strings span{height:13px;line-height:13px;font-size:10px}
+@container(max-width:279px){
+  .nd-strings span{width:17px}
+  .nd-strings i{display:none}
+}
 .nd-surface.rotating,.nd-surface.rotating button{cursor:grabbing}
 .neck-compact .nd-surface{height:clamp(196px,31cqi,238px)}
 /* Los botones se proyectan a las mismas coordenadas que las cuerdas. */
 body .neck-scene .nd-surface button.nd-spot {
   position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);touch-action:none;
-  min-height:0;min-width:0;width:var(--tap);height:var(--tap);padding:0;margin:0;pointer-events:auto;
+  min-height:0;min-width:0;width:var(--tap-x);height:var(--tap);padding:0;margin:0;pointer-events:auto;
   background:none;border:none;outline:none;box-shadow:none;filter:none;color:#141418;cursor:pointer;
-  font:720 var(--fs)/1 var(--ui);letter-spacing:-.02em;border-radius:50%;
+  font:720 var(--fs)/1 var(--ui);letter-spacing:-.02em;border-radius:6px;-webkit-tap-highlight-color:transparent;
 }
 .nd-spot span{
   display:grid;place-items:center;width:var(--d);height:var(--d);min-width:0;
@@ -45,18 +60,32 @@ body .neck-scene .nd-surface button.nd-spot {
 .nd-spot.quiet:not(.sounding):not(:focus-visible) span {background:#ebe7ddbc;color:transparent;transform:scale(.20);box-shadow:0 0 0 5px #1b0b09a6}
 .nd-spot.guided span{box-shadow:0 0 0 2px #160b08,0 0 0 4px #ff894e,0 0 12px 4px #ff71394a}
 .nd-spot.miss span {background:#ff969f}
+.nd-spot.sounding,.nd-spot:focus-visible{z-index:1}
 .nd-spot.sounding span{background:#fff1a8;box-shadow:0 0 0 2px #1c1411,0 0 0 4px #ffe890,0 0 18px 5px #ffcc5860}
 .nd-spot:focus-visible span{outline:2px solid white;outline-offset:3px}
 .nd-spot:active span{transform:scale(.88)}
 @media(hover:hover) {
   .nd-surface:not(.rotating) .nd-spot:hover span{transform:scale(1.09)}
-  .nd-surface:not(.rotating) .nd-spot.quiet:hover span{color:#181611;background:#efe4d7;box-shadow:0 0 0 1px #22130f;transform:scale(.97)}
+  .nd-surface:not(.rotating) .nd-spot.quiet:not(.sounding):hover span{color:#181611;background:#efe4d7;box-shadow:0 0 0 1px #22130f;transform:scale(.97)}
 }
 .nd-row,.nd-controls{display:flex;align-items:center;gap:3px}
 .nd-row{justify-content:space-between;gap:18px;margin-top:6px}
 .nd-map{position:relative;flex:1;max-width:390px;min-width:40px;height:22px;background:var(--soft);color:var(--muted);border-radius:3px}
-.nd-map.can-move{cursor:crosshair;touch-action:none}
-.nd-map.can-move:before{content:'';position:absolute;inset:-10px 0}
+.nd-map.can-move{cursor:pointer;touch-action:none;max-width:none;margin:7px 6px 23px;container-type:inline-size}
+.nd-map.can-move .nd-position{cursor:grab}
+.nd-map.dragging,.nd-map.dragging .nd-position{cursor:grabbing}
+.nd-map:focus-visible{outline:2px solid var(--ring);outline-offset:4px}
+.nd-ruler{display:none}
+.can-move .nd-ruler{display:block;position:absolute;left:0;right:0;top:calc(100% + 4px);height:15px}
+.nd-ruler span{position:absolute;font:570 11px/15px var(--ui);font-variant-numeric:tabular-nums;transform:translateX(-50%)}
+.is-left .nd-ruler span{transform:translateX(-50%) scaleX(-1)}
+@container(max-width:445px){
+  .nd-ruler span:is(:nth-child(3),:nth-child(5),:nth-child(8),:nth-child(10)){display:none}
+}
+@container(max-width:248px){
+  .nd-ruler span:not(:first-child,:nth-child(6),:last-child){display:none}
+}
+.nd-map.can-move:before{content:'';position:absolute;inset:-9px -5px -18px}
 .nd-map.is-left{transform:scaleX(-1)}
 .neck-scene .nd-map svg{position:absolute;inset:0;width:100%;height:100%;fill:currentColor;stroke:none;display:block}
 .nd-map line{stroke:currentColor;opacity:.48}
@@ -72,6 +101,13 @@ body .neck-scene .nd-controls button:is(:hover,[aria-pressed=true]) {color:var(-
 body .neck-scene .nd-controls button[aria-pressed=true]{color:var(--accent)}
 body .neck-scene .nd-controls button:focus-visible{outline:2px solid var(--ring)}
 .neck-compact .nd-controls span{display:none}
+@container(max-width:530px){
+  .nd-row:has(.can-move){display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
+  .nd-row:has(.can-move) .nd-controls{justify-content:center;gap:7px}
+  .nd-row:has(.can-move) .nd-controls button span{display:inline}
+  .nd-row:has(.can-move) .nd-controls button{min-width:40px;min-height:40px}
+  .nd-row .nd-map.can-move{height:25px;margin-top:8px}
+}
 @container(max-width:475px) {
   .nd-controls button span{display:none}
   .nd-row{gap:12px}
@@ -93,6 +129,7 @@ body .neck-scene .nd-controls button:focus-visible{outline:2px solid var(--ring)
   body .wk .wk-bar button.neck-toggle[data-neck3d] svg{display:none}
 }
 @media(max-height:595px) {
+  .nd-surface .nd-strings span{height:13px;line-height:13px;font-size:10px}
   .neck-scene .nd-surface {height:205px}
   .hj-panel:has(.neck-scene) {position:relative;top:0}
 }

@@ -5,15 +5,20 @@ export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 // En ventanas que restringen el almacenamiento, la práctica sigue funcionando durante la sesión.
 const prefix = 'v9-astra-6.3.';
 const memory = new Map();
+// El enlace de prueba arranca sin avances. Lee las preferencias de la persona,
+// pero todas las escrituras quedan en esta página, incluso las de preferencias.
+export const trial = new URLSearchParams(globalThis.location?.search || '').get('prueba') === '1';
+const readThrough = new Set(['settings','appearance','neck.left']);
 export const store = {
   get(k, d) {
     try {
-      const v = memory.has(k) ? memory.get(k) : localStorage.getItem(prefix + k);
+      const v = memory.has(k) ? memory.get(k) : trial && !readThrough.has(k) ? null : localStorage.getItem(prefix + k);
       return v == null ? d : JSON.parse(v);
     } catch { return d; }
   },
   set(k, v) {
     const value = JSON.stringify(v);
+    if (trial) { memory.set(k, value); return; }
     try { localStorage.setItem(prefix + k, value); memory.delete(k); }
     catch { memory.set(k, value); }
   },
@@ -23,6 +28,7 @@ export const store = {
 export const prefs = Object.assign({ tonic: 'negra', labels: 'finger', notation: 'latin', neck: 'on', sound: 'nylon', libre: 'off', mano: 'off' }, store.get('settings', {}));
 const listeners = new Set();
 export function setPref(k, v) {
+  if (prefs[k]===v) return;
   prefs[k] = v;
   store.set('settings', prefs);
   listeners.forEach((f) => f(k, v));

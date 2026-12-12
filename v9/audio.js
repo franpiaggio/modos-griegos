@@ -95,52 +95,71 @@ function playAt(midi, when, dur) {
 }
 
 let timer = null;
-let active = [];
-let visuals = [];
+const active = new Set();
+const visuals = new Set();
+
+// Solo retenemos fuentes que aún suenan y avisos pendientes, incluso en bucles largos.
+function trackSource(group, src) {
+  group.add(src);
+  src.onended = () => group.delete(src);
+  return src;
+}
+function scheduleMark(group, at, fn) {
+  const id = setTimeout(() => {
+    group.delete(id);
+    fn();
+  }, Math.max(0, (at - ctx.currentTime) * 1000));
+  group.add(id);
+}
 
 export function stop() {
   clearInterval(timer);
   timer = null;
   active.forEach((s) => { try { s.stop(); } catch {} });
-  active = [];
+  active.clear();
   visuals.forEach(clearTimeout);
-  visuals = [];
+  visuals.clear();
 }
 
 export const isPlaying = () => timer !== null;
 
 /**
- * Reproduce una secuencia de notas. seq: [{midi, key}], opciones: {bpm, loop, onNote(key|null), onEnd()}
+ * Reproduce una secuencia de notas. startIndex solo afecta a la primera vuelta.
+ * bpm y loop aceptan también funciones para cambiarlos sin cortar la frase.
  * Programa con 120 ms de anticipación para que el tempo no se corra.
  */
-export function play(seq, { bpm = 80, loop = false, onNote = () => {}, onEnd = () => {} } = {}) {
+export function play(seq, { bpm = 80, loop = false, startIndex = 0, onNote = () => {}, onEnd = () => {} } = {}) {
   stop();
   if (!seq.length) return;
   ensure();
-  const step = 60 / bpm / 2; // corcheas
-  let i = 0;
+  let i = Number.isInteger(startIndex) && startIndex >= 0 && startIndex < seq.length ? startIndex : 0;
   let t = ctx.currentTime + 0.08;
   timer = setInterval(() => {
-    while (t < ctx.currentTime + 0.12) {
+    const now = ctx.currentTime;
+    const tempo = Number(typeof bpm === 'function' ? bpm() : bpm);
+    const step = 30 / (Number.isFinite(tempo) && tempo > 0 ? tempo : 80); // corcheas
+    while (t < now + 0.12) {
       if (i >= seq.length) {
-        if (!loop) {
-          const endAt = t;
+        if (!(typeof loop === 'function' ? loop() : loop)) {
+          if (t > now) return;
           clearInterval(timer);
           timer = null;
-          visuals.push(setTimeout(() => { onNote(null); onEnd(); }, Math.max(0, (endAt - ctx.currentTime) * 1000)));
+          onNote(null);
+          onEnd();
           return;
         }
+        if (t + step >= now + 0.12) return;
         i = 0;
         t += step; // respiro al repetir
       }
+      // Al volver de una pestaña suspendida, no disparar de golpe todo lo atrasado.
+      if (t < now - 0.12) t = now + 0.025;
       const n = seq[i];
-      active.push(playAt(n.midi, t, step));
-      const delay = Math.max(0, (t - ctx.currentTime) * 1000);
-      visuals.push(setTimeout(() => timer !== null && onNote(n.key), delay));
+      trackSource(active, playAt(n.midi, t, step));
+      scheduleMark(visuals, t, () => onNote(n.key));
       i++;
       t += step;
     }
-    if (active.length > 64) active = active.slice(-32);
   }, 25);
 }
 
@@ -242,9 +261,9 @@ export function drone(midis, vol = 0.18) {
 // Piano: muestras grabadas si están en samples/piano/ (una por semitono, 36 a 84); si no, un piano sintetizado.
 const pianoBuf = new Map();
 let pianoLoading = null;
-let live = []; // fuentes y osciladores programados
-let marks = []; // avisos programados (compás que suena)
-const keep = (n) => { live.push(n); if (live.length > 400) live = live.slice(-200); return n; };
+const live = new Set(); // fuentes y osciladores programados
+const marks = new Set(); // avisos programados (compás que suena)
+const keep = n => trackSource(live, n);
 
 export function preloadPiano() {
   ensure();
@@ -354,9 +373,9 @@ export function padAt(midis, when, dur, vol = 0.16) {
 // Corta todo lo que programaron las funciones de esta parte
 export function hush() {
   live.forEach((n) => { try { n.stop(); } catch {} });
-  live = [];
+  live.clear();
   marks.forEach(clearTimeout);
-  marks = [];
+  marks.clear();
 }
 const start = () => { hush(); ensure(); preloadPiano(); return ctx.currentTime + 0.06; };
 
@@ -385,8 +404,8 @@ export function overPad(chord, notes, { step = 0.32 } = {}) {
   return total + 0.4;
 }
 // Base: metrónomo en cada tiempo y, en cada compás, sus acordes a piano. bars: [[notas del acorde, ...], ...]
-export function base(bars, { bpm = 90, beats = 4, onBar = () => {} } = {}) {
-  const t0 = start();
+export function base(bars, { bpm = 90, beats = 4, onBar = () => {}, at = null } = {}) {
+  const t0 = at ?? start();
   const beat = 60 / bpm;
   const bar = beat * beats;
   bars.forEach((chords, b) => {
@@ -394,9 +413,9 @@ export function base(bars, { bpm = 90, beats = 4, onBar = () => {} } = {}) {
     for (let k = 0; k < beats; k++) keep(clickAt(at + k * beat, k === 0 ? 'accent' : 'beat', 0.7));
     const each = bar / chords.length;
     chords.forEach((c, j) => pianoChordAt(c, at + j * each, each - 0.06));
-    marks.push(setTimeout(() => onBar(b), Math.max(0, (at - ctx.currentTime) * 1000)));
+    scheduleMark(marks, at, () => onBar(b));
   });
   const total = bars.length * bar;
-  marks.push(setTimeout(() => onBar(null), Math.max(0, (t0 + total - ctx.currentTime) * 1000)));
+  scheduleMark(marks, t0 + total, () => onBar(null));
   return total;
 }

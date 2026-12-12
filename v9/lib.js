@@ -28,7 +28,7 @@ const state = {
   zoom: ZOOMS.includes(Number(q.get('z'))) ? Number(q.get('z')) : store.get('zoom', 1),
   focus: null,
   playPos: 0,
-  bpm: store.get('bpm', 80),
+  bpm: Math.max(40, Math.min(240, Math.round(Number(store.get('bpm', 80))) || 80)),
   dir: store.get('dir', 'both'),
   loop: store.get('loop', false),
   info: false,
@@ -41,6 +41,7 @@ const SCALES_P = SCALES.filter((x) => PROGRAM_SCALES.includes(x.id));
 const ARPS = CHORDS.filter((c) => PROGRAM_CHORDS.includes(c.id));
 const all = () => (state.kind === 'escala' ? SCALES_P : ARPS);
 if (!all().some((t) => t.id === state.type)) state.type = all()[0].id;
+const lastType = {};
 const cur = () => all().find((t) => t.id === state.type);
 const groupOf = (t) => (state.kind === 'escala' ? t.fam : t.group);
 // variantes = la familia (escalas) o el grupo (arpegios) del tipo actual
@@ -56,6 +57,7 @@ function compute() {
 }
 function render() {
   compute();
+  lastType[state.kind] = state.type;
   if (state.playPos >= data.positions.length) state.playPos = 0;
   if (typeof state.focus === 'number' && state.focus >= data.positions.length) {
     state.focus = 0;
@@ -92,7 +94,7 @@ function render() {
 }
 function applyZoom() {
   const base = Math.min(860, $('stage').clientWidth - (window.innerWidth < 760 ? 16 : 32));
-  document.documentElement.style.setProperty('--paper-w', `${Math.round(base * state.zoom)}px`);
+  if (base > 0) document.documentElement.style.setProperty('--paper-w', `${Math.round(base * state.zoom)}px`);
   $('zoomVal').textContent = `${Math.round(state.zoom * 100)}%`;
 }
 function syncUrl() {
@@ -287,11 +289,17 @@ function renderVariants() {
 function pickVariant(e) {
   const b = e.target.closest('button[data-t]'); if (!b || b.dataset.t === state.type) return;
   if (lockToast(b.dataset.t)) return;
-  const was = audio.isPlaying();
+  const group = b.closest('.variants');
+  changeSelection({ type: b.dataset.t });
+  if (group && document.activeElement !== $('pickBtn')) group.querySelector('.on')?.focus({ preventScroll: true });
+}
+function changeSelection(update) {
+  // Al comparar dos tonalidades se conserva la posición y el punto de la frase.
+  const from = playing ? cursor : null;
   stopPlay();
-  state.type = b.dataset.t;
+  Object.assign(state, update);
   render();
-  if (was && state.focus !== 'neck') startPlay();
+  if (from !== null && !stageLocked) startPlay(from < phrase.length ? from : 0);
 }
 
 // ---------- zoom ----------
@@ -322,7 +330,7 @@ const stepZoom = (d) => {
 // La misma hoja sigue disponible para ver, imprimir y exportar. El estudio recorta una
 // posición de esa hoja para poder tocarla y comparar sus notas en distintos registros.
 const NS = 'http://www.w3.org/2000/svg';
-const hint = 'Tocá una nota en el diapasón o elegí un grado.';
+const hint = 'Tocá una nota para empezar desde ahí.';
 let studyNeck = null;
 let studyPoints = [];
 function initStudio() {
@@ -350,6 +358,7 @@ function initStudio() {
     </section>
   `);
   $('focusBody').insertAdjacentHTML('afterend', '<div class="study-note" id="focusReadout"></div>');
+  initPlayer();
   $('studyLabels').addEventListener('click', (e) => {
     const label = e.target.closest('button')?.dataset.label;
     if (label && prefs.labels !== label) setPref('labels', label);
@@ -381,6 +390,8 @@ function initStudio() {
     window.scrollTo(0, 0);
   });
   $('studyBoard').addEventListener('click', hitNote);
+  swipePositions($('studyBoard'), d => pickPosition(state.playPos + d));
+  swipePositions($('focusBody'), d => { if (fz === 1) stepFocus(d); });
   $('focusBody').addEventListener('click', hitNote);
   $('v-info').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -390,9 +401,28 @@ function initStudio() {
     b.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
 }
+function swipePositions(surface, move) {
+  let start;
+  surface.addEventListener('touchstart', e => {
+    start = e.touches.length === 1 ? e.touches[0] : null;
+  }, { passive: true });
+  surface.addEventListener('touchend', e => {
+    if (!start) return;
+    const dx = e.changedTouches[0].clientX - start.clientX;
+    const dy = e.changedTouches[0].clientY - start.clientY;
+    start = null;
+    if (Math.abs(dx) > Math.max(50, 1.5 * Math.abs(dy))) move(dx < 0 ? 1 : -1);
+  }, { passive: true });
+}
+function positionAtFret(fret, step = 0) {
+  if (step) return pickPosition(state.playPos + step);
+  const distance = p => Math.abs(p.start + 2 - fret);
+  const closest = data.positions.reduce((i, p, k) => distance(p) < distance(data.positions[i]) ? k : i, state.playPos);
+  pickPosition(closest);
+}
 function pickPosition(i) {
   if (!data.positions[i] || state.playPos === i) return;
-  const was = audio.isPlaying();
+  const was = playing;
   stopPlay();
   state.playPos = i;
   $('pPos').value = i;
@@ -409,8 +439,9 @@ function renderStudio() {
   $('sheetToggle').setAttribute('aria-label', state.sheet ? 'Ver diapasón interactivo' : 'Ver hoja completa');
   dockPlayer();
   const i = state.playPos;
+  renderPhrase();
   $('studyPos').innerHTML = '<span>Posición</span>' + data.positions.map((p, k) =>
-    `<button data-pos="${k}" aria-pressed="${k === i}" aria-label="Posición ${k + 1}" title="Trastes ${p.start}–${p.start + 4}">${k + 1}</button>`
+    `<button data-pos="${k}" aria-pressed="${k === i}" aria-label="Posición ${k + 1}, trastes ${p.start} a ${p.start + 4}" title="Trastes ${p.start}–${p.start + 4}">${k + 1}</button>`
   ).join('') + (opts.showNeck ? '<button data-pos="neck" aria-label="Ver mástil completo" title="Ver mástil completo">' + icon('info') + '</button>' : '');
   $('studyLabels').querySelectorAll('button').forEach((b) => {
     const selected = b.dataset.label === prefs.labels;
@@ -445,7 +476,7 @@ function renderStudio() {
   ).join('');
   $('studyKeys').innerHTML = data.meta.intervals.map((iv) => {
     const pc = (state.root + ivSemis(iv)) % 12;
-    return `<button data-pc="${pc}" aria-label="Escuchar ${esc(opts.names[pc])}, grado ${iv}"><b>${esc(opts.names[pc])}</b><small>${iv}</small></button>`;
+    return `<button data-pc="${pc}" aria-label="Escuchar ${esc(opts.names[pc])}, grado ${iv}" title="Tocá de nuevo para cambiar de cuerda"><b>${esc(opts.names[pc])}</b><small>${iv}</small></button>`;
   }).join('');
   if (!state.sheet) {
     // Una sola digitación y ortografía para los dos diapasones, incluso al cambiar de tonalidad.
@@ -465,6 +496,7 @@ function renderStudio() {
         flat: $('studio').querySelector('.study-paper'),
         scope: 'library', points: studyPoints,
         onPick: index => playOne(studyPoints[index].key),
+        onFret: positionAtFret,
       });
     }
   }
@@ -477,7 +509,7 @@ function dockPlayer() {
   const player = $('player');
   const floating = !player.hidden && player.parentNode === $('v-info');
   if (player.parentNode !== parent) parent.append(player);
-  player.hidden = !inFocus && state.sheet && !floating && !audio.isPlaying();
+  player.hidden = !inFocus && state.sheet && !floating && !playing && !currentNote;
 }
 function noteInfo(key) {
   const [s, f] = key.split(':').map(Number);
@@ -502,8 +534,19 @@ function bindNotes(svg) {
 }
 function playOne(key, all = false) {
   stopPlay();
+  if (state.focus === 'neck' && !containsKey(data.positions[state.playPos], key)) {
+    const i = data.positions.findIndex(p => containsKey(p, key));
+    if (i !== -1) pickPosition(i);
+  }
+  phrase = sequence(key);
+  const index = phrase.findIndex(n => n.key === key);
+  if (index >= 0) cursor = index;
   audio.pluck(noteInfo(key).midi);
   flash(key, all);
+  syncTransport();
+}
+function containsKey(position, key) {
+  return position.notes.some(([s, f]) => `${s}:${f}` === key);
 }
 function hitNote(e) {
   const n = e.target.closest('.n');
@@ -520,7 +563,7 @@ let returnFocus;
 function openFocus(i, push = true) {
   if (!focusList().includes(i)) return;
   if (state.focus === null) returnFocus = document.activeElement;
-  const was = audio.isPlaying();
+  const was = playing;
   if (i !== 'neck' && i !== state.playPos) stopPlay();
   state.focus = i;
   if (i !== 'neck') state.playPos = i;
@@ -530,6 +573,7 @@ function openFocus(i, push = true) {
   dockPlayer();
   $('v-info').querySelector('.lib').inert = true;
   $('pPos').value = state.playPos;
+  renderPhrase();
   store.set('seenFocus', true);
   $('hintM').hidden = true;
   document.body.style.overflow = 'hidden';
@@ -537,7 +581,7 @@ function openFocus(i, push = true) {
   markSelected();
   if (push) history.pushState({ focus: i, pushed: true }, '', focusHash(i));
   $('focus').focus({ preventScroll: true });
-  if (was && !audio.isPlaying()) startPlay();
+  if (was && !playing) startPlay();
 }
 function closeFocus(fromPop = false) {
   if (state.focus === null) return;
@@ -611,12 +655,13 @@ function renderFocus() {
 function stepFocus(d) {
   const list = focusList();
   const j = list.indexOf(state.focus) + d;
-  if (j < 0 || j >= list.length) return;
-  const was = audio.isPlaying();
+  if (!d || j < 0 || j >= list.length) return;
+  const was = playing;
   stopPlay();
   state.focus = list[j];
   if (state.focus !== 'neck') state.playPos = state.focus;
   $('pPos').value = state.playPos;
+  renderPhrase();
   updateFocusHash();
   renderFocus();
   markSelected();
@@ -633,12 +678,67 @@ function applyFz() {
 }
 
 // ---------- reproducción ----------
+let phrase = [];
+let cursor = 0;
+let playing = false;
+let playToken = 0;
+function initPlayer() {
+  for (const id of ['pPlay', 'playBtn']) {
+    $(id).querySelector('.i-stop').innerHTML = '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>';
+  }
+  $('pPlay').insertAdjacentHTML('beforebegin', '<div id="pTransport"></div>');
+  $('pTransport').append($('pPlay'));
+  $('pPlay').insertAdjacentHTML('afterend', `
+    <button class="ib sm" id="pHome" title="Volver al inicio" aria-label="Volver al inicio">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6v12m14 0L9 12l10-6Z"/></svg>
+    </button>
+    <div class="phrase-line">
+      <div class="phrase-plot" id="pPlot" aria-hidden="true"></div>
+      <input type="range" id="pSeek" min="1" step="1" aria-label="Nota de inicio" title="Deslizá para escuchar nota por nota">
+    </div>
+    <span id="pCounter" aria-hidden="true"></span>`);
+  $('loopBtn').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c-2-3-3.8-5-6-5a5 5 0 0 0 0 10c4.3 0 7.7-10 12-10a5 5 0 0 1 0 10c-2.2 0-4-2-6-5Z"/></svg>Bucle';
+  $('loopBtn').setAttribute('aria-label', 'Bucle continuo');
+  $('bpmVal').outerHTML = '<input id="bpmVal" type="number" min="40" max="240" step="1" inputmode="numeric" aria-label="Tempo en pulsos por minuto" title="Escribí un tempo de 40 a 240">';
+  $('bpmVal').addEventListener('focus', e => e.target.select());
+  $('bpmVal').addEventListener('change', e => setBpm(Number(e.target.value) || state.bpm));
+  $('bpmVal').addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.target.value = state.bpm; }
+    if (e.key === 'Escape' || e.key === 'Enter') e.target.blur();
+  });
+  $('pHome').addEventListener('click', () => {
+    if (playing) startPlay(0);
+    else stopPlay();
+  });
+  let resume = false;
+  $('pSeek').addEventListener('input', e => {
+    const index = Number(e.target.value) - 1;
+    if (playing) { resume = true; pausePlay(); }
+    cursor = index;
+    const note = phrase[cursor];
+    audio.pluck(note.midi);
+    flash(note.key);
+    syncTransport();
+  });
+  $('pSeek').addEventListener('change', () => {
+    if (resume) startPlay(cursor);
+    resume = false;
+  });
+  $('pSeek').addEventListener('pointercancel', () => { resume = false; });
+}
+function setBpm(value) {
+  const next = Math.max(40, Math.min(240, Math.round(value)));
+  $('bpmVal').value = next;
+  if (next === state.bpm) return;
+  state.bpm = next;
+  store.set('bpm', next);
+}
 function renderPlayerPositions() {
   const sel = $('pPos');
   if (state.playPos >= data.positions.length) state.playPos = 0;
   sel.innerHTML = data.positions.map((p, i) => `<option value="${i}">${i + 1} · ${ROMAN[p.start]}</option>`).join('');
   sel.value = state.playPos;
-  $('bpmVal').textContent = state.bpm;
+  $('bpmVal').value = state.bpm;
   $('dirSeg').querySelectorAll('button').forEach((b) => {
     const on = b.dataset.dir === state.dir;
     b.classList.toggle('on', on);
@@ -646,18 +746,50 @@ function renderPlayerPositions() {
     b.setAttribute('aria-pressed', on);
   });
   $('loopBtn').setAttribute('aria-pressed', state.loop);
+  $('loopBtn').title = state.loop ? 'Desactivar el bucle continuo' : 'Repetir sin límite';
 }
 function markSelected() {
   const show = !$('player').hidden;
   document.querySelectorAll('#paper .pos').forEach((g) => g.classList.toggle('sel', show && Number(g.dataset.i) === state.playPos));
 }
-function sequence() {
+function sequence(preferred = currentNote) {
+  // Un unísono se toca una sola vez, en la cuerda que eligió la persona.
   const notes = [...data.positions[state.playPos].notes].map(([s, f]) => ({ midi: midiOf(s, f), key: `${s}:${f}`, s }))
-    .sort((a, b) => a.midi - b.midi || b.s - a.s);
+    .sort((a, b) => a.midi - b.midi || Number(b.key === preferred) - Number(a.key === preferred) || b.s - a.s);
   const up = notes.filter((n, i) => i === 0 || n.midi !== notes[i - 1].midi);
   if (state.dir === 'up') return up;
   if (state.dir === 'down') return [...up].reverse();
   return [...up, ...up.slice(0, -1).reverse()];
+}
+// La silueta sigue la altura real de cada nota. El control nativo permite recorrerla
+// con el dedo o las flechas, también cuando se repite una nota en el descenso.
+function renderPhrase() {
+  phrase = sequence();
+  const pitches = phrase.map(n => n.midi);
+  const low = Math.min(...pitches);
+  const span = Math.max(1, Math.max(...pitches) - low);
+  $('pPlot').innerHTML = pitches.map(m => `<i style="height:${Math.round(18 + 82 * (m - low) / span)}%"></i>`).join('');
+  $('pSeek').max = phrase.length;
+  if (cursor >= phrase.length) cursor = 0;
+  syncTransport();
+}
+function syncTransport() {
+  if (!phrase.length) return;
+  const n = cursor + 1;
+  $('pSeek').value = n;
+  $('pSeek').setAttribute('aria-valuetext', `${n} de ${phrase.length}, ${noteInfo(phrase[cursor].key).name}`);
+  $('pCounter').textContent = `${n} / ${phrase.length}`;
+  $('pPlot').querySelectorAll('i').forEach((bar, i) => {
+    bar.classList.toggle('past', i < cursor);
+    bar.classList.toggle('at', i === cursor);
+  });
+  const label = playing ? 'Pausar' : cursor ? `Reproducir desde la nota ${n}` : 'Reproducir';
+  for (const id of ['playBtn','pPlay']) {
+    const b = $(id);
+    b.classList.toggle('playing', playing);
+    b.setAttribute('aria-label', label);
+    b.title = label + ' (espacio)';
+  }
 }
 let currentNote = null;
 let allOctaves = false;
@@ -666,7 +798,7 @@ function flash(key, all = false) {
   allOctaves = all;
   const note = key && noteInfo(key);
   $('studyReadout').textContent = note ? note.name : hint;
-  $('focusReadout').textContent = note ? note.name : 'Tocá una nota para escucharla.';
+  $('focusReadout').textContent = note ? note.name : state.focus === 'neck' ? 'Tocá una nota para escucharla.' : hint;
   $('studyKeys').querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.pc) === note?.pc));
   document.querySelectorAll('#v-info .n.on, #v-info .n.octave').forEach((n) => n.classList.remove('on', 'octave'));
   if (studyNeck && !state.sheet && state.focus === null) {
@@ -681,7 +813,10 @@ function flash(key, all = false) {
   if (all) {
     const locations = $('studyBoard').querySelectorAll(`.n[data-pc="${note.pc}"]`);
     locations.forEach((n) => n.classList.add('octave'));
-    if (locations.length > 1) $('studyReadout').textContent += ' · Tocá otra vez para cambiar de cuerda.';
+    if (locations.length > 1) {
+      const sorted = [...locations].sort((a, b) => noteInfo(a.dataset.k).midi - noteInfo(b.dataset.k).midi);
+      $('studyReadout').textContent += ` · ${sorted.findIndex(n => n.dataset.k === key) + 1}/${locations.length}`;
+    }
   }
   document.querySelectorAll(`#v-info .n[data-k="${key}"]`).forEach((n) => {
     const pos = n.closest('#paper .pos');
@@ -689,38 +824,51 @@ function flash(key, all = false) {
     n.classList.add('on');
   });
 }
-function setPlayingUi(on) {
-  $('playBtn').classList.toggle('playing', on);
-  $('pPlay').classList.toggle('playing', on);
-  $('pPlay').setAttribute('aria-pressed', on);
-  $('playBtn').setAttribute('aria-label', on ? 'Detener (espacio)' : 'Reproducir (espacio)');
-  $('playBtn').title = $('playBtn').getAttribute('aria-label');
-}
-let playToken = 0;
-function startPlay() {
+function startPlay(from = cursor) {
+  if (!phrase.length || stageLocked) return;
   const token = ++playToken;
+  playing = true;
+  cursor = from;
   showPlayer();
-  setPlayingUi(true);
-  audio.play(sequence(), {
-    bpm: state.bpm, loop: state.loop,
-    onNote: (key) => { if (token === playToken) flash(key); },
-    onEnd: () => { if (token === playToken) setPlayingUi(false); },
+  syncTransport();
+  // Solo el primer recorrido puede arrancar a mitad de frase. El bucle retoma
+  // la posición entera, incluso después de pausar o editar el tempo.
+  const notes = phrase.map((n, i) => ({ midi: n.midi, key: i }));
+  audio.play(notes, {
+    bpm: () => state.bpm, loop: () => state.loop, startIndex: from,
+    onNote: i => {
+      if (token !== playToken || i === null) return;
+      cursor = i;
+      flash(phrase[i].key);
+      syncTransport();
+    },
+    onEnd: () => {
+      if (token !== playToken) return;
+      playing = false;
+      cursor = 0;
+      flash(null);
+      syncTransport();
+    },
   });
 }
-function stopPlay() {
+function pausePlay() {
   playToken++;
   audio.stop();
-  flash(null);
-  setPlayingUi(false);
+  playing = false;
+  syncTransport();
 }
-const togglePlay = () => (audio.isPlaying() ? stopPlay() : startPlay());
+function stopPlay() {
+  cursor = 0;
+  pausePlay();
+  flash(null);
+}
+const togglePlay = () => (playing ? pausePlay() : startPlay());
 function showPlayer() {
   if (!$('player').hidden) return;
   $('player').hidden = false;
   renderPlayerPositions();
   markSelected();
 }
-const restartIfPlaying = () => { if (audio.isPlaying()) startPlay(); };
 
 // ---------- exportar ----------
 const pieceName = (i) => `${slug(opts.display)}-${i === 'neck' ? 'mastil' : 'posicion-' + (i + 1)}`;
@@ -746,16 +894,16 @@ export function mount() {
   $('scrim').addEventListener('click', closePop);
   $('kindSeg').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.dataset.kind === state.kind) return;
-    stopPlay();
-    state.kind = b.dataset.kind;
-    state.type = (all().find((t) => unlockedInfo(state.kind, t.id).ok) || all()[0]).id;
-    render();
+    const kind = b.dataset.kind;
+    const list = kind === 'escala' ? SCALES_P : ARPS;
+    const type = lastType[kind] || (list.find(t => unlockedInfo(kind, t.id).ok) || list[0]).id;
+    changeSelection({ kind, type });
   });
   $('roots').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    stopPlay();
-    state.root = Number(b.dataset.r);
-    render();
+    const root = Number(b.dataset.r);
+    if (root === state.root) return;
+    changeSelection({ root });
     $('roots').querySelector(`[data-r="${state.root}"]`)?.focus({ preventScroll: true });
   });
   $('types').addEventListener('click', (e) => {
@@ -807,14 +955,6 @@ export function mount() {
   $('fzIn').addEventListener('click', () => { fz = FZ[Math.min(FZ.length - 1, FZ.indexOf(fz) + 1)]; applyFz(); });
   $('fzOut').addEventListener('click', () => { fz = FZ[Math.max(0, FZ.indexOf(fz) - 1)]; applyFz(); });
   applyFz();
-  let touchX = null;
-  $('focusBody').addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
-  $('focusBody').addEventListener('touchend', (e) => {
-    if (touchX === null || fz > 1) { touchX = null; return; }
-    const dx = e.changedTouches[0].clientX - touchX;
-    touchX = null;
-    if (Math.abs(dx) > 50) stepFocus(dx < 0 ? 1 : -1);
-  });
   $('paper').addEventListener('click', (e) => {
     const g = e.target.closest('.pos, .neck'); if (!g) return;
     openFocus(g.dataset.i === 'neck' ? 'neck' : Number(g.dataset.i));
@@ -827,21 +967,22 @@ export function mount() {
     if (state.focus !== null && state.focus !== 'neck') stepFocus(i - state.focus);
     else pickPosition(i);
   });
-  function adjustBpm(change) {
-    const next = Math.max(40, Math.min(240, state.bpm + change));
-    if (next === state.bpm) return;
-    state.bpm = next;
-    store.set('bpm', next);
-    $('bpmVal').textContent = next;
-    restartIfPlaying();
-  }
-  $('bpmDown').addEventListener('click', () => adjustBpm(-10));
-  $('bpmUp').addEventListener('click', () => adjustBpm(10));
+  $('bpmDown').addEventListener('click', () => setBpm(state.bpm - 5));
+  $('bpmUp').addEventListener('click', () => setBpm(state.bpm + 5));
   $('dirSeg').addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    state.dir = b.dataset.dir; store.set('dir', state.dir); renderPlayerPositions(); restartIfPlaying();
+    const b = e.target.closest('button'); if (!b || state.dir === b.dataset.dir) return;
+    state.dir = b.dataset.dir;
+    store.set('dir', state.dir);
+    renderPlayerPositions();
+    cursor = Math.max(0, sequence().findIndex(n => n.key === currentNote));
+    renderPhrase();
+    if (playing) startPlay();
   });
-  $('loopBtn').addEventListener('click', () => { state.loop = !state.loop; store.set('loop', state.loop); renderPlayerPositions(); restartIfPlaying(); });
+  $('loopBtn').addEventListener('click', () => {
+    state.loop = !state.loop;
+    store.set('loop', state.loop);
+    renderPlayerPositions();
+  });
   $('dlBtn').addEventListener('click', (e) => { e.stopPropagation(); toggleDl(); });
   document.addEventListener('click', (e) => { if (!e.target.closest('.dl-wrap')) toggleDl(false); });
   $('dlMenu').addEventListener('click', async (e) => {
@@ -869,26 +1010,32 @@ function onKey(e) {
   if (!$('settings').hidden) return;
   if (e.key === 'Tab' && (openPop || state.focus !== null)) {
     const area = openPop ? $('libNav') : $('focus');
-    const items = [...area.querySelectorAll('button:enabled, [tabindex="0"]')].filter((el) => el.getClientRects().length);
+    const items = [...area.querySelectorAll('button:enabled, select:enabled, input:enabled, [tabindex="0"]')].filter((el) => el.getClientRects().length);
     const first = items[0], last = items[items.length - 1];
     if (e.shiftKey && (e.target === area || e.target === first)) { e.preventDefault(); last?.focus(); }
     else if (!e.shiftKey && e.target === last) { e.preventDefault(); first?.focus(); }
     return;
   }
   const tag = e.target.tagName;
-  if (tag === 'SELECT' || tag === 'INPUT') return;
   if (e.key === 'Escape') {
     if (!$('dlMenu').hidden) { toggleDl(false); $('dlBtn').focus(); return; }
     if (openPop) closePop();
     else if (state.focus !== null) { stopPlay(); closeFocus(); }
     return;
   }
+  if (tag === 'SELECT' || tag === 'INPUT') return;
   if (openPop || stageLocked) return;
   if (e.key === ' ' && tag !== 'BUTTON') { e.preventDefault(); togglePlay(); }
   else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    e.preventDefault();
     const d = e.key === 'ArrowRight' ? 1 : -1;
-    if (state.focus !== null) stepFocus(d);
-    else pickPosition(state.playPos + d);
+    if (e.target.closest?.('#roots')) $('roots').querySelector(`[data-r="${(state.root + d + 12) % 12}"]`)?.click();
+    else if (state.focus !== null) stepFocus(d);
+    else {
+      const onPosition = e.target.closest?.('#studyPos');
+      pickPosition(state.playPos + d);
+      if (onPosition) $('studyPos').querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
+    }
   } else if (/^[1-7]$/.test(e.key)) {
     const i = Number(e.key) - 1;
     if (i >= data.positions.length) return;

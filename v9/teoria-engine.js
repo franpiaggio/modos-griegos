@@ -15,9 +15,15 @@ const val = (x) => (typeof x === 'function' ? x() : x ?? '');
 export const N = (n) => noteName(n, prefs.notation);
 export const NL = (list) => list.map(N).join(' ');
 const ACCS = [[-2, 'bb', '𝄫'], [-1, 'b', '♭'], [0, '', '♮'], [1, '#', '♯'], [2, '##', '𝄪']];
+const shortKey = (key) => `<kbd aria-hidden="true">${key}</kbd>`;
+const enterKey = shortKey('Enter');
+const replayKey = shortKey('R');
 
 // ---------------------------------------------------------------- estadísticas
 export function stats(id) { return store.get('teoria.stats', {})[id] || null; }
+// Los ejemplos incluyen funciones de audio y gráficos. No se serializan ni afectan la nota.
+const practiceErrors = new Map();
+export function pendingReview(id) { return practiceErrors.get(id); }
 function saveStats(id, pct) {
   const all = store.get('teoria.stats', {});
   const s = all[id] || { best: 0, sessions: 0, history: [] };
@@ -49,12 +55,13 @@ export function checkNotes(q, resp) {
 
 // ---------------------------------------------------------------- sesión
 export class Session {
-  constructor(el, { id, title, back, gen, count = 10, onExit, onFinish, headerExtra = '', exitLabel = 'Volver' }) {
+  constructor(el, { id, title, back, gen, count = 10, onExit, onFinish, headerExtra = '', exitLabel = 'Volver', review }) {
     Object.assign(this, { el, id, title, back, gen, count, onExit, onFinish, headerExtra, exitLabel });
     this.sessionSize = count;
-    this.restart();
+    this.originalScore = review?.score;
+    this.restart(review?.mistakes?.length ? review.mistakes : null);
   }
-  // Guardar las preguntas, con sus ejemplos sonoros y diagramas, solo durante esta sesión.
+  // Un repaso vuelve a usar las preguntas originales, con sus ejemplos sonoros y diagramas.
   restart(review = null) {
     this.review = review;
     this.count = review ? review.length : this.sessionSize;
@@ -64,19 +71,21 @@ export class Session {
     this.streak = 0;
     this.bestStreak = 0;
     this.mistakes = [];
+    this.wrongAnswers = [];
     this.done = false;
     this.next();
   }
   next() {
-    hush();
+    this.stopAudio();
     if (this.i >= this.count) return this.finish();
     let q = this.review?.[this.i];
     for (let k = 0; k < 40 && !q; k++) {
       q = this.gen();
       // evita repetir la misma pregunta seguida
-      if (q && this.q && val(q.prompt) === val(this.q.prompt) && k < 39) q = null;
+      if (q && this.q && val(q.prompt) === val(this.q.prompt) && (!q.listen || q.answer === this.q.answer) && k < 39) q = null;
     }
     this.q = q;
+    this.track = 'main';
     this.resp = q.given ? [...q.given] : [];
     this.sel = new Set();
     this.editing = null;
@@ -84,10 +93,45 @@ export class Session {
     this.result = null;
     this.render();
     if (this.i > 0) motion.nextCard(this.el.querySelector('.q-card'));
-    if (q.listen) setTimeout(() => {
-      if (this.q === q && !this.result && this.el.isConnected && !this.el.closest('[hidden]')) q.listen();
-    }, 250);
+    if (q.listen) this.schedule(250);
     this.showQuestion();
+  }
+  // Una sola reproducción pendiente. Cambiar de ejemplo o avanzar corta el anterior.
+  schedule(delay) {
+    this.timer = setTimeout(() => {
+      if (this.el.isConnected && !this.el.closest('[hidden]')) this.play(this.track);
+    }, delay);
+  }
+  play(track) {
+    clearTimeout(this.timer);
+    this.track = track;
+    const q = this.q;
+    const duration = track === 'answer' ? q.sound() : track === 'main' ? q.listen() : q.listenAlt(track);
+    if (!this.loop) return;
+    // La cadencia, la nota aislada y algunos acordes no devuelven su duración.
+    const seconds = Number.isFinite(duration) ? duration : track === 'main' ? 4.6 : track === 'nota' ? 1.35 : 1.9;
+    this.schedule(seconds * 1000 + 500);
+    this.paintLoop();
+  }
+  stopAudio() {
+    clearTimeout(this.timer);
+    hush();
+    if (this.loop) {
+      this.loop = false;
+      this.paintLoop();
+    }
+  }
+  loopButton() {
+    return '<button class="plain sm q-loop" data-loop aria-pressed="false" aria-label="Repetir audio en bucle" title="Repetir sin límite"><span aria-hidden="true">∞</span> Bucle</button>';
+  }
+  paintLoop() {
+    this.el.querySelectorAll('[data-loop]').forEach((b) => {
+      b.setAttribute('aria-pressed', !!this.loop);
+      b.title = this.loop ? 'Parar el bucle (Esc)' : 'Repetir sin límite';
+    });
+    this.el.querySelectorAll('[data-listen], [data-sound]').forEach((b) => {
+      b.classList.toggle('repeating', !!this.loop && (b.dataset.listen || 'answer') === this.track);
+    });
   }
   showQuestion() {
     // Al avanzar desde una corrección larga, volver a mostrar el encabezado de la pregunta.
@@ -113,7 +157,7 @@ export class Session {
         <div class="q-kicker">${esc(val(q.kicker))}</div>
         <h2 class="q-prompt">${val(q.prompt)}</h2>
         ${q.sub ? `<p class="q-sub">${val(q.sub)}</p>` : ''}
-        ${q.listen ? `<div class="q-listen">${(q.listenButtons || [['Escuchar', 'main']]).map(([t, k]) => `<button class="plain sm" data-listen="${k}">${ICON.sound}<span>${t}</span></button>`).join('')}</div>` : ''}
+        ${q.listen ? `<div class="q-listen">${(q.listenButtons || [['Escuchar', 'main']]).map(([t, k]) => `<button class="plain sm" data-listen="${k}" ${!this.result && k === 'main' ? 'aria-keyshortcuts="R"' : ''}>${ICON.sound}<span>${t}</span>${!this.result && k === 'main' ? replayKey : ''}</button>`).join('')}${!this.result || !q.sound ? this.loopButton() : ''}</div>` : ''}
         <div class="q-input">${this.inputHtml()}</div>
         ${this.result ? this.feedbackHtml() : ''}
       </article>`;
@@ -132,8 +176,8 @@ export class Session {
         const fixed = q.given && i < q.given.length;
         let cls = 'slot' + (n ? ' full' : '') + (fixed ? ' fixed' : '') + (i === (this.editing ?? this.resp.length) && !locked ? ' cur' : '');
         if (n && !fixed && !locked) return `<button class="${cls}" data-edit="${i}" aria-label="Cambiar nota ${i + 1}, ${esc(N(n))}" aria-pressed="${i === this.editing}" title="Tocá para cambiar esta nota">${esc(N(n))}</button>`;
-        if (locked && n && q.ordered && q.answer[i]) cls += sameNote(n, q.answer[i]) ? ' good' : ' wrong';
-        if (locked && n && !q.ordered) {
+        if (locked && n && (this.result.ok || q.ordered)) cls += this.result.ok || sameNote(n, q.answer[i]) ? ' good' : ' wrong';
+        else if (locked && n) {
           const duplicate = this.resp.slice(0, i).some((other) => sameNote(other, n));
           cls += !duplicate && q.answer.some((w) => sameNote(w, n)) ? ' good' : ' wrong';
         }
@@ -142,23 +186,31 @@ export class Session {
       const names = prefs.notation === 'latin' ? LATIN : LETTERS;
       return `<div class="slots" style="--n:${q.slots}" aria-live="polite">${slots}</div>
         ${locked ? '' : `<div class="pad">
-          <div class="accs" role="group" aria-label="Alteración">${ACCS.map(([a, , g]) => `<button data-acc="${a}" class="${a === this.acc ? 'on' : ''}" aria-pressed="${a === this.acc}" title="${['Doble bemol','Bemol','Natural','Sostenido','Doble sostenido'][a + 2]}">${g}</button>`).join('')}</div>
-          <div class="letters">${names.map((t, l) => `<button data-l="${l}">${t}</button>`).join('')}</div>
-          <div class="pad-act"><button class="plain sm" data-del ${this.resp.length <= (q.given?.length || 0) ? 'disabled' : ''}>${ICON.undo}<span>${this.editing == null ? 'Borrar' : 'Cancelar'}</span></button><button class="primary" data-check ${this.resp.length < q.slots || this.editing != null ? 'disabled' : ''}>Comprobar</button></div>
+          <div class="accs" role="group" aria-label="Alteración">${ACCS.map(([a, , g]) => {
+            const label = ['Doble bemol','Bemol','Natural','Sostenido','Doble sostenido'][a + 2];
+            return `<button data-acc="${a}" class="${a === this.acc ? 'on' : ''}" aria-label="${label}" aria-pressed="${a === this.acc}" title="${label} (${['--','-','=','#','##'][a + 2]})">${g}</button>`;
+          }).join('')}</div>
+          <div class="letters">${names.map((t, l) => `<button data-l="${l}" aria-keyshortcuts="${LETTERS[l]}">${t}${t !== LETTERS[l] ? shortKey(LETTERS[l]) : ''}</button>`).join('')}</div>
+          <div class="pad-act"><button class="plain sm" data-del ${this.resp.length <= (q.given?.length || 0) ? 'disabled' : ''}>${ICON.undo}<span>${this.editing == null ? 'Borrar' : 'Cancelar'}</span></button><button class="primary" data-check ${this.resp.length < q.slots || this.editing != null ? 'disabled' : ''}>Comprobar ${enterKey}</button></div>
         </div>`}`;
     }
     const multi = q.kind === 'multi';
     const ans = multi ? new Set(q.answer) : new Set([q.answer]);
     const chips = q.options.map((o, k) => {
       let cls = 'opt';
-      if (this.sel.has(o.id)) cls += ' on';
+      const selected = this.sel.has(o.id);
+      if (selected) cls += ' on';
+      let mark = '';
       if (locked) {
-        if (ans.has(o.id)) cls += ' good';
-        else if (this.sel.has(o.id)) cls += ' wrong';
+        const valid = this.result.ok ? selected : ans.has(o.id);
+        if (valid) cls += ' good';
+        else if (selected) cls += ' wrong';
+        if (selected || valid) mark = (valid ? ICON.check : ICON.x) + `<span class="sr">${valid ? 'Correcta' : 'Incorrecta'}</span>`;
       }
-      return `<button class="${cls}" data-o="${esc(o.id)}" ${locked ? 'disabled' : ''} aria-pressed="${this.sel.has(o.id)}">${k < 9 && !multi ? `<kbd>${k + 1}</kbd>` : ''}${val(o.label)}</button>`;
+      const key = k < 9 && !locked ? k + 1 : '';
+      return `<button class="${cls}" data-o="${esc(o.id)}" ${locked ? 'disabled' : ''} aria-pressed="${selected}" ${key ? `aria-keyshortcuts="${key}"` : ''}>${key ? shortKey(key) : ''}${mark}<span>${val(o.label)}</span></button>`;
     }).join('');
-    return `<div class="opts ${q.wide ? 'wide' : ''}">${chips}</div>${multi && !locked ? `<div class="pad-act"><span class="hint-s">Elegí todas las que correspondan</span><button class="primary" data-check>Comprobar</button></div>` : ''}`;
+    return `<div class="opts ${q.wide ? 'wide' : ''}">${chips}</div>${multi && !locked ? `<div class="pad-act"><span class="hint-s">Elegí todas las que correspondan</span><button class="primary" data-check ${this.sel.size ? '' : 'disabled'}>Comprobar ${enterKey}</button></div>` : ''}`;
   }
   feedbackHtml() {
     const q = this.q;
@@ -168,7 +220,7 @@ export class Session {
       ${r.msg ? `<p class="fb-msg">${r.msg}</p>` : ''}
       <p class="fb-exp">${val(q.explain)}</p>
       ${this.answerNeck()}
-      <div class="fb-act">${q.sound ? `<button class="plain sm" data-sound>${ICON.sound}<span>Escuchar</span></button>` : '<span></span>'}<button class="primary" data-next>${this.i + 1 >= this.count ? 'Ver resultado' : 'Siguiente'} <kbd>Enter</kbd></button></div>
+      <div class="fb-act">${q.sound ? `<div class="q-audio"><button class="plain sm" data-sound aria-keyshortcuts="R">${ICON.sound}<span>Escuchar</span>${replayKey}</button>${this.loopButton()}</div>` : '<span></span>'}<button class="primary" data-next>${this.i + 1 >= this.count ? 'Ver resultado' : 'Siguiente'} ${enterKey}</button></div>
     </div>`;
   }
   // La respuesta en el mástil: cada pregunta puede traer su propio gráfico (q.neck); si no, las notas escritas
@@ -188,7 +240,13 @@ export class Session {
   }
   bind() {
     const el = this.el;
-    el.querySelectorAll('[data-listen]').forEach((b) => b.addEventListener('click', () => (b.dataset.listen === 'main' ? this.q.listen() : this.q.listenAlt?.(b.dataset.listen))));
+    el.querySelectorAll('[data-listen]').forEach((b) => b.addEventListener('click', () => this.play(b.dataset.listen)));
+    el.querySelector('[data-loop]')?.addEventListener('click', () => {
+      if (this.loop) return this.stopAudio();
+      this.loop = true;
+      this.play(this.track);
+    });
+    this.paintLoop();
     el.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
       const i = Number(b.dataset.edit);
       this.editing = this.editing === i ? null : i;
@@ -202,7 +260,7 @@ export class Session {
     el.querySelector('[data-check]')?.addEventListener('click', () => this.submit());
     el.querySelectorAll('[data-o]').forEach((b) => b.addEventListener('click', () => this.choose(b.dataset.o)));
     el.querySelector('[data-next]')?.addEventListener('click', () => { this.i += 1; this.next(); });
-    el.querySelector('[data-sound]')?.addEventListener('click', () => this.q.sound());
+    el.querySelector('[data-sound]')?.addEventListener('click', () => this.play('answer'));
     if (this.result) el.querySelector('[data-next]')?.focus({ preventScroll: true });
   }
   addNote(l) {
@@ -213,6 +271,7 @@ export class Session {
     this.acc = 0;
     this.render();
     if (this.q.slots === 1) this.submit();
+    else if (this.resp.length === this.q.slots) this.el.querySelector('[data-check]')?.focus({ preventScroll: true });
   }
   del() {
     const min = this.q.given ? this.q.given.length : 0;
@@ -239,21 +298,30 @@ export class Session {
       if (this.resp.length < q.slots || this.editing != null) return;
       r = checkNotes(q, this.resp);
     } else if (q.kind === 'multi') {
+      if (!this.sel.size) return;
       r = q.check ? q.check([...this.sel]) : { ok: this.sel.size === q.answer.length && q.answer.every((a) => this.sel.has(a)) };
     } else {
       if (!this.sel.size) return;
       const id = [...this.sel][0];
       r = q.check ? q.check(id) : { ok: id === q.answer };
     }
+    this.stopAudio();
     this.result = r;
     this.outcomes.push(r.ok ? 'right' : 'wrong');
     if (r.ok) { this.right += 1; this.streak += 1; this.bestStreak = Math.max(this.bestStreak, this.streak); }
-    else { this.streak = 0; this.mistakes.push(q); }
+    else {
+      this.streak = 0;
+      this.mistakes.push(q);
+      // Conservar también la respuesta elegida al cambiar de notación en el resumen.
+      const { resp, sel } = this;
+      this.wrongAnswers.push(() => q.kind === 'notes' ? NL(resp) : q.options.filter((o) => sel.has(o.id)).map((o) => val(o.label)).join(', '));
+    }
     this.render();
     motion.feedback(this.el.querySelector('.q-card'), r.ok);
     const fb = this.el.querySelector('.fb');
-    if (fb.getBoundingClientRect().top > innerHeight - 150) fb.scrollIntoView({ block: 'start' });
-    q.sound?.();
+    const rect = fb.getBoundingClientRect();
+    if (rect.bottom > window.innerHeight - 80 || rect.top < 0) fb.scrollIntoView({ block: 'start' });
+    if (q.sound) this.play('answer');
   }
   finish() {
     this.done = true;
@@ -264,38 +332,64 @@ export class Session {
       if (!this.onFinish) saveStats(this.id, pct);
       this.extraHtml = this.onFinish?.(pct, this) || '';
     }
+    if (!this.onFinish) {
+      practiceErrors.set(this.id, { mistakes: this.mistakes, score: this.originalScore, size: this.sessionSize });
+    }
     this.renderSummary();
     if (!this.review) this.afterSummary?.(this.el);
   }
   renderSummary() {
     const pct = Math.round((this.right / this.count) * 100);
     const s = this.onFinish || this.review ? null : stats(this.id);
+    const quick = this.sessionSize === 3 && !this.onFinish;
+    const again = this.onFinish ? 'Nuevo desafío' : quick ? 'Otra prueba' : 'Nueva sesión';
     this.el.innerHTML = `<article class="q-card summary">
-      <div class="q-kicker">${this.review ? 'Resultado del repaso' : this.onFinish ? 'Resultado del desafío' : 'Resultado de la sesión'}</div>
+      <div class="q-kicker">${this.review ? 'Resultado del repaso' : this.onFinish ? 'Resultado del desafío' : quick ? 'Resultado de la prueba rápida' : 'Resultado de la sesión'}</div>
       <div class="sum-pct"><b>${pct}%</b><span>${this.right} de ${this.count} ${this.count === 1 ? 'respuesta correcta' : 'respuestas correctas'}</span></div>
       <div class="sum-meta">${this.review ? `<span>Resultado original <b>${this.originalScore}%</b></span>` : ''}${s ? `<span>Mejor nota <b>${s.best}%</b></span>` : ''}<span>Mejor racha <b>${this.bestStreak}</b></span>${s ? `<span>Sesiones <b>${s.sessions}</b></span>` : ''}</div>
       <div class="sum-extra">${this.review ? '' : this.extraHtml || ''}</div>
       ${this.mistakes.length ? `<div class="review-act">
-        <button class="primary" data-review>Repasar ${this.mistakes.length} ${this.mistakes.length === 1 ? 'error' : 'errores'} ${ICON.undo}</button>
+        <button class="primary" data-review>${ICON.undo} Repasar ${this.mistakes.length} ${this.mistakes.length === 1 ? 'error' : 'errores'} ${enterKey}</button>
         <span>El repaso conserva tu nota original.</span>
       </div>` : ''}
       <div class="fb-act"><button class="plain" data-exit>${this.exitLabel}</button>
-        <button class="${this.mistakes.length ? 'plain' : 'primary'}" data-again>${this.onFinish ? 'Nuevo desafío' : 'Nueva sesión'} <kbd>Enter</kbd></button></div>
-      ${this.mistakes.length ? `<h2 class="sum-h">Respuestas correctas para repasar</h2>
-        <ul class="mist">${this.mistakes.map((q) => `<li><span>${val(q.prompt)}</span><b>${val(q.answerText)}</b></li>`).join('')}</ul>` : ''}
+        <button class="${this.mistakes.length ? 'plain' : 'primary'}" data-again>${again}${this.mistakes.length ? '' : enterKey}</button></div>
+      ${this.mistakes.length ? `<h2 class="sum-h">Para repasar</h2>
+        <ul class="mist">${this.mistakes.map((q, i) => `<li><span>${val(q.prompt)}</span><span class="mist-pair"><span>${ICON.x}<span class="sr">Tu respuesta</span>${this.wrongAnswers[i]()}</span><b>${ICON.check}<span class="sr">Respuesta correcta</span>${val(q.answerText)}</b></span></li>`).join('')}</ul>` : ''}
     </article>`;
     motion.countTo(this.el.querySelector('.sum-pct b'), pct, '%');
     motion.enter(this.el);
     this.el.querySelector('[data-review]')?.addEventListener('click', () => this.restart(this.mistakes));
     this.el.querySelector('[data-again]').addEventListener('click', () => this.restart());
     this.el.querySelector('[data-exit]').addEventListener('click', () => this.onExit?.());
-    this.el.querySelector('[data-again]').focus({ preventScroll: true });
+    this.el.querySelector('[data-review], [data-again]').focus({ preventScroll: true });
     this.showQuestion();
   }
   // ---- teclado
   key(e) {
-    if (this.done) { if (e.key === 'Enter') { e.preventDefault(); this.restart(); } return; }
+    if (e.defaultPrevented || e.isComposing || e.target?.isContentEditable) return;
+    if (e.repeat && e.key !== 'Backspace') {
+      if (e.key === 'Enter') e.preventDefault();
+      return;
+    }
+    if (this.done) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        this.restart(this.mistakes.length && !e.target?.matches?.('[data-again]') ? this.mistakes : null);
+      }
+      return;
+    }
     const q = this.q;
+    if (e.key === 'Escape' && this.loop) {
+      e.preventDefault();
+      this.stopAudio();
+      return;
+    }
+    if (e.key.toLowerCase() === 'r' && (q.listen || (this.result && q.sound))) {
+      e.preventDefault();
+      this.play(this.result && q.sound ? 'answer' : 'main');
+      return;
+    }
     if (e.key === 'Enter') {
       e.preventDefault();
       if (this.result) { this.i += 1; this.next(); } else this.submit();
@@ -306,13 +400,14 @@ export class Session {
       const k = e.key.toLowerCase();
       const l = 'cdefgab'.indexOf(k);
       if (l >= 0 && e.key.length === 1) { e.preventDefault(); this.addNote(l); }
+      else if (e.key === 'Escape' && this.editing != null) { e.preventDefault(); this.del(); }
       else if (e.key === '#') { this.acc = this.acc === 1 ? 2 : 1; this.render(); }
       else if (e.key === '-') { this.acc = this.acc === -1 ? -2 : -1; this.render(); }
       else if (e.key === '=') { this.acc = 0; this.render(); }
       else if (e.key === 'Backspace') { e.preventDefault(); this.del(); }
-    } else if (q.kind === 'choice' && /^[1-9]$/.test(e.key)) {
+    } else if (/^[1-9]$/.test(e.key)) {
       const o = q.options[Number(e.key) - 1];
-      if (o) this.choose(o.id);
+      if (o) { e.preventDefault(); this.choose(o.id); }
     }
   }
 }

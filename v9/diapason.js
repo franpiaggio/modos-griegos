@@ -32,11 +32,13 @@ export function geometry({width:w,height:h,low,high,angle=.54,turn=-.21,left=fal
   const minY=Math.min(...front.map(p=>p[1])), maxY=Math.max(...front.map(p=>p[1]));
   const minX=Math.min(...front.map(p=>p[0])), maxX=Math.max(...front.map(p=>p[0]));
   const margin=w<430 ? 19:26;
-  const sx=(w-2*margin)/(maxX-minX);
+  // La leyenda queda del lado de la cejilla, incluso con la vista zurda.
+  const legend=w<280 ? 12 : 22;
+  const sx=(w-2*margin-(legend-10)*2)/(maxX-minX);
   const sy=Math.min((h-38)/(maxY-minY), (h-43)/(2*edge(cx)*.88));
   const dy=(h-24-(maxY-minY)*sy)/2;
   const P=(x,y,z=top(y))=>{
-    const [u,v]=norm(x,y,z), px=(u-minX)*sx+margin;
+    const [u,v]=norm(x,y,z), px=(u-minX)*sx+margin+(legend-10)*2;
     return [left?w-px:px,dy+(v-minY)*sy];
   };
   const point=(s,f) => {
@@ -44,8 +46,13 @@ export function geometry({width:w,height:h,low,high,angle=.54,turn=-.21,left=fal
     return P(x,y,top(y)+action(x)+gauges[s-1]*.5);
   };
   // El borde continúa fuera del recorte. Así no parece una pieza suelta.
-  const pad=Math.min(d*.4, Math.max(14,(x1-x0)*.18));
-  return {P,point,sx,sy,a:x0-pad,b:x1+pad,low,high,angle,turn,w,h,left};
+  const pad=Math.min(d*.4, Math.max(14,(x1-x0)*.18,(margin+2*legend)/sx));
+  const stringLabel=s=>{
+    const x=left?w-legend:legend;
+    const [x0,y0]=point(s,low), [x1,y1]=point(s,high);
+    return [x,y0+(x-x0)*(y1-y0)/(x1-x0||1)];
+  };
+  return {P,point,stringLabel,sx,sy,a:x0-pad,b:x1+pad,low,high,angle,turn,w,h,left};
 }
 
 // Las vetas no cambian al girar. Cada línea está anclada al modelo.
@@ -185,14 +192,5 @@ export function drawNeck(ctx,g,light=false) {
     const x=center(f), y=edge(x);
     const [px,py]=P(x,y,top(y)-9.9);
     ctx.fillText(f?String(f):'Aire',px,Math.min(h-9,py+16));
-  }
-  ctx.font='600 11px system-ui, sans-serif';
-  const x=left?w-10:10;
-  for(let s=1;s<=6;s++){
-    const [x0,y0]=g.point(s,low), [x1,y1]=g.point(s,high);
-    const y=y0+(x-x0)*(y1-y0)/(x1-x0||1);
-    ctx.fillStyle='#151415dc';
-    ctx.beginPath();ctx.arc(x,y,8.2,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#f4efea';ctx.fillText(String(s),x,y+.4);
   }
 }

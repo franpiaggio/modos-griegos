@@ -8,7 +8,7 @@ import * as V from './viz.js';
 import * as F from './figuras.js';
 import * as audio from './audio.js';
 import { materialById, FILES } from './material.js';
-import { sheetsHtml, bindSheets, findMat } from './hoja.js';
+import { sheetsHtml, bindSheets, findMat, stopHoja } from './hoja.js';
 import { MODE_CHAR } from './pilares-gen.js';
 import { taskDone, toggleTask, tecTasks } from './logros.js';
 import { EXERCISES as TEC } from './tecnica-ejercicios.js';
@@ -37,17 +37,66 @@ function chordMidis(sym) {
   return chordById(c.type).intervals.map((iv) => r + ivSemis(iv));
 }
 // la base que está sonando (su botón dice "Parar")
-let baseBtn = null;
-function stopBase() {
+let baseBtn = null, playbackTimer;
+export function stopBase() {
+  clearTimeout(playbackTimer);
   audio.hush();
   if (!baseBtn) return;
   baseBtn.classList.remove('on');
-  baseBtn.querySelector('span').textContent = baseBtn.getAttribute('aria-label');
+  baseBtn.setAttribute('aria-pressed','false');
+  baseBtn.setAttribute('aria-label',baseBtn.dataset.label);
+  baseBtn.innerHTML = icon('play')+'<span>'+esc(baseBtn.dataset.label)+'</span>';
   baseBtn.closest('.pl-seq')?.querySelectorAll('.pl-bars li.on').forEach((li) => li.classList.remove('on'));
   baseBtn = null;
 }
-export { stopBase };
-const playBtn = (data, label = 'Escuchar') => `<button class="pl-play plain" data-play="${esc(JSON.stringify(data))}" aria-label="${esc(label)}">${icon('play')}<span>${esc(label)}</span></button>`;
+const playBtn = (data, label = 'Escuchar') => `<div class="pl-audio">
+  <button class="pl-play plain" data-play="${esc(JSON.stringify(data))}" data-label="${esc(label)}" aria-pressed="false" aria-label="${esc(label)}">${icon('play')}<span>${esc(label)}</span></button>
+  <button class="plain pl-toggle" type="button" aria-pressed="false" title="Repetir este ejemplo sin límite"><b aria-hidden="true">∞</b> Bucle</button>
+</div>`;
+
+function playExample(pb) {
+  const was = pb === baseBtn;
+  stopBase();
+  if (was) return;
+  stopHoja();
+  const d=JSON.parse(pb.dataset.play);
+  const loop=pb.closest('.pl-audio').querySelector('.pl-toggle');
+  const repeating=()=>loop.getAttribute('aria-pressed')==='true';
+  baseBtn=pb;
+  pb.classList.add('on');
+  pb.setAttribute('aria-pressed','true');
+  pb.setAttribute('aria-label','Parar');
+  pb.innerHTML=ICON.stop+'<span>Parar</span>';
+  const ctx=audio.getCtx();
+  audio.preloadPiano();
+  const bars=d.base?.map(bar=>bar.map(chordMidis));
+  const items=pb.closest('.pl-seq')?.querySelectorAll('.pl-bars li');
+  function playPass(at) {
+    if(pb!==baseBtn) return;
+    let duration;
+    if(Array.isArray(d)) {
+      duration=audio.pianoSeq(d.map(chordMidis),{step:.9});
+    } else if(d.ext) {
+      const [[r,t],...over]=d.ext;
+      const toM = (n, tp) => { let x = 48 + notePc(noteOf(n)); if (x > 54) x -= 12; return chordById(tp).intervals.map((iv) => x + ivSemis(iv)); };
+      duration=audio.overPad(toM(r,t),over.flatMap(([n,tp])=>toM(n,tp).map(m=>m+12)),{step:.32});
+    } else if(bars) {
+      // Reservar la próxima vuelta en el mismo reloj musical, sin un silencio entre compases.
+      duration=audio.base(bars,{at,onBar:i=>{
+        if(i!==null && baseBtn===pb) items.forEach((li,k)=>li.classList.toggle('on',k===i));
+      }});
+    }
+    const end=at+duration;
+    function boundary() {
+      if(pb!==baseBtn) return;
+      if(repeating()) playPass(Math.max(end,ctx.currentTime+.01));
+      else if(ctx.currentTime<end) playbackTimer=setTimeout(boundary,(end-ctx.currentTime)*1000+5);
+      else stopBase();
+    }
+    playbackTimer=setTimeout(boundary,Math.max(0,(end-ctx.currentTime-(bars ? .12 : 0))*1000));
+  }
+  playPass(ctx.currentTime+.06);
+}
 
 // ---------------------------------------------------------------- figuras
 const figure = (svg, cap = '', cls = '') => `<figure class="pl-fig ${cls}">${svg}${cap ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
@@ -283,6 +332,9 @@ export function tocHtml(pl) {
 
 // ---------------------------------------------------------------- interacción
 export function bind(el, { onTask = null } = {}) {
+  el.addEventListener('click', e=>{
+    if(baseBtn && e.target.closest('.sh-play,[data-hj-play],.hj-row,.hj-neck,[data-hj-next],[data-hj-prev]')) stopBase();
+  },true);
   bindSheets(el);
   bindPreviews(el);
   el.addEventListener('click', (e) => {
@@ -293,34 +345,13 @@ export function bind(el, { onTask = null } = {}) {
       if (t) { t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); t.focus({ preventScroll: true }); }
       return;
     }
-    const pb = e.target.closest('[data-play]');
-    if (pb) {
-      const d = JSON.parse(pb.dataset.play);
-      const was = pb === baseBtn;
-      stopBase();
-      if (Array.isArray(d)) {
-        // Cada dominante secundario se escucha seguido de su resolución.
-        audio.pianoSeq(d.map(chordMidis), { step: .9 });
-      } else if (d.ext) {
-        // improvisar sobre un acorde: el acorde como pad y los arpegios, a piano, por encima
-        const [[r, t], ...over] = d.ext;
-        const toM = (n, tp) => { let x = 48 + notePc(noteOf(n)); if (x > 54) x -= 12; return chordById(tp).intervals.map((iv) => x + ivSemis(iv)); };
-        audio.overPad(toM(r, t), over.flatMap(([n, tp]) => toM(n, tp).map((m) => m + 12)), { step: 0.32 });
-      } else if (d.base && !was) {
-        // una base: metrónomo y cada acorde a piano; el compás que suena se marca y el botón pasa a "Parar"
-        const items = [...pb.closest('.pl-seq').querySelectorAll('.pl-bars li')];
-        baseBtn = pb;
-        pb.classList.add('on');
-        pb.querySelector('span').textContent = 'Parar';
-        audio.base(d.base.map((bar) => bar.map(chordMidis)), {
-          onBar: (i) => {
-            items.forEach((li, k) => li.classList.toggle('on', k === i));
-            if (i === null && baseBtn === pb) stopBase();
-          },
-        });
-      }
+    const toggle=e.target.closest('.pl-toggle');
+    if(toggle) {
+      toggle.setAttribute('aria-pressed',String(toggle.getAttribute('aria-pressed')!=='true'));
       return;
     }
+    const pb=e.target.closest('[data-play]');
+    if(pb) return playExample(pb);
     const mb = e.target.closest('[data-mode]');
     if (mb) {
       const box = mb.closest('.pl-modepos');

@@ -75,7 +75,7 @@ function stopAll() {
 // ---------------------------------------------------------------- contrato del módulo
 export function mount(el) {
   root = el;
-  onPrefs(() => { if (document.body.dataset.sec === 'tecnica') { stopAll(); stopHoja(); redraw(); } });
+  onPrefs(k => { if (k !== 'mano' && document.body.dataset.sec === 'tecnica') { stopAll(); stopHoja(); redraw(); } });
   window.addEventListener('keydown', (e) => {
     if (document.body.dataset.sec !== 'tecnica' || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.defaultPrevented || e.repeat || e.target.closest?.('input,select,textarea,button:not([data-space]),summary,a,dialog,[role=dialog]')) return;
@@ -784,7 +784,9 @@ function viewExercise(id) {
     <p class="ex-desc">${ex.desc}</p>
     ${ex.variants?.length > 1 ? `<div class="ex-var"><span>${ex.varLabel || 'Variante'}</span><div class="tc-chips">${ex.variants.map((v) => `<button data-var="${v.id}" class="${v.id === variant.id ? 'on' : ''}" aria-pressed="${v.id === variant.id}">${v.label}</button>`).join('')}</div></div>` : ''}
     ${ev ? `<div class="ex-tab" id="exTab">${tabSvg(ev, { title: ex.name })}</div><div class="tx-seek">
-        <button id="txRepeat" class="plain" aria-pressed="false">Repetir</button>
+        <button id="exListen" class="plain" aria-pressed="false">${ICON.play}<span>Escuchar</span></button>
+        <button id="txRepeat" class="plain" aria-pressed="false" title="Repetir el ejercicio sin límite"><b aria-hidden="true">∞</b> Bucle</button>
+        <button id="txHome" class="ib" aria-label="Volver a la primera nota" title="Volver a la primera nota">${ICON.undo}</button>
         <input id="txCursor" type="range" min="0" value="0" aria-label="Nota inicial de la tablatura">
         <span id="txReadout"></span>
       </div>
@@ -798,7 +800,6 @@ function viewExercise(id) {
       ${ex.subs ? `<div class="ex-subs" role="group" aria-label="Subdivisión del pulso"><span>Subdivisión</span><div class="tc-chips sm">${EX_SUBS.map(([n, name]) => `<button data-sub="${n}" class="${n === sub() ? 'on' : ''}" aria-pressed="${n === sub()}">${name}</button>`).join('')}</div></div>` : ''}
       <div class="ex-btns">
         <button class="tc-play" id="exPlay" data-space aria-label="Metrónomo (espacio)">${ICON.play}${ICON.stop}<span>Metrónomo</span></button>
-        ${ev ? `<button class="plain" id="exListen" aria-pressed="false">${ICON.sound}<span>Escuchar</span></button>` : ''}
         ${ex.minutes ? `<button class="plain" id="exTimer" aria-label="Cronómetro de ${timerLabel}"><span id="exTimerTxt">Cronómetro · ${timerLabel}</span></button>` : ''}
         <label class="sw" id="exSubWrap"><input type="checkbox" id="exSub" ${s.subClick ? 'checked' : ''}><span>Marcar <span id="exSubName"></span></span></label>
       </div>
@@ -880,7 +881,7 @@ function viewExercise(id) {
     sources = [];
     playing = false;
     $('exListen').setAttribute('aria-pressed', false);
-    $('exListen').innerHTML = ICON.sound + '<span>Escuchar</span>';
+    $('exListen').innerHTML = ICON.play + '<span>Escuchar</span>';
   }
   function listen() {
     if (!exTab) return;
@@ -888,19 +889,19 @@ function viewExercise(id) {
     stopHoja();
     playing = true;
     $('exListen').setAttribute('aria-pressed', true);
-    $('exListen').innerHTML = ICON.stop + '<span>Detener</span>';
+    $('exListen').innerHTML = ICON.stop + '<span>Parar</span>';
     const ctx = audio.getCtx();
     const list = tabNotes(ev, sub());
     let i = cursor;
     let t = ctx.currentTime + .08;
     // Anticipar solo el tramo inmediato permite cambiar el tempo sin tener que reiniciar.
     function schedule() {
+      if (t < ctx.currentTime - .1) t=ctx.currentTime+.02;
       while (t < ctx.currentTime + .12) {
         if (i >= list.length) {
           if (repeat) i = 0;
           else {
-            clearInterval(scheduler);
-            flashes.push(setTimeout(() => { stopListen(); position(0); }, Math.max(0, (t - ctx.currentTime) * 1000)));
+            if (t <= ctx.currentTime) { stopListen(); position(0); }
             return;
           }
         }
@@ -934,6 +935,10 @@ function viewExercise(id) {
       position(playable.indexOf(Number(e.target.dataset.i)), false);
       listen();
     });
+    $('txHome').onclick = () => {
+      position(0);
+      if(playing) listen();
+    };
     $('txCursor').max = playable.length - 1;
     $('txCursor').addEventListener('input', (e) => {
       position(Number(e.target.value));
@@ -944,8 +949,8 @@ function viewExercise(id) {
       e.currentTarget.setAttribute('aria-pressed', String(repeat));
     });
     root.querySelector('.sheets')?.addEventListener('click', (e) => {
-      if (e.target.closest('.sh-play,[data-hj-play],.hj-row')) stopListen();
-    });
+      if (e.target.closest('.sh-play,[data-hj-play],.hj-row,.hj-neck')) stopListen();
+    },true);
     position(0);
   }
   root.querySelector('.tc-ex').addEventListener('click', (e) => {
@@ -1052,7 +1057,7 @@ function viewVI() {
       <div class="fx-row"><span>Tónica del I</span><div class="seg sm">${[[6, '6ta cuerda'], [5, '5ta cuerda']].map(([v, n]) => `<button data-str="${v}" class="${st.str === v ? 'on' : ''}">${n}</button>`).join('')}</div></div>
     </section>
     <section class="fx-backing">
-      <button class="tc-play" id="viPlay" data-space aria-label="Tocar la progresión en loop (espacio)">${ICON.play}${ICON.stop}<span>Tocar</span></button>
+      <button class="tc-play" id="viPlay" data-space aria-label="Tocar la progresión en bucle (espacio)">${ICON.play}${ICON.stop}<span>Tocar en bucle</span></button>
       <div class="fx-sym"><b>${P.chords.map(sym).join(' – ')}</b><small>${keyName} · ${P.chords.map((c) => c.roman).join(' – ')}</small></div>
       <div class="bpm"><button class="ib sm" data-vbpm="-5" aria-label="Más lento">${ICON.minus}</button><span><b id="viBpm">${metro.cfg.bpm}</b> bpm</span><button class="ib sm" data-vbpm="5" aria-label="Más rápido">${ICON.plus}</button></div>
       <div class="mini-seg" id="viBars" role="group" aria-label="Compases por acorde"><button data-bars="1" class="${st.bars === 1 ? 'on' : ''}">1 compás</button><button data-bars="2" class="${st.bars === 2 ? 'on' : ''}">2</button></div>
@@ -1116,7 +1121,8 @@ function viewVI() {
   const sync = () => {
     $('viPlay').classList.toggle('playing', metro.running);
     syncToggles();
-    $('viPlay').querySelector('span').textContent = metro.running ? 'Parar' : 'Tocar';
+    $('viPlay').querySelector('span').textContent = metro.running ? 'Parar' : 'Tocar en bucle';
+    $('viPlay').setAttribute('aria-label',metro.running?'Parar':'Tocar la progresión en bucle (espacio)');
     if (!metro.running) mark(-1);
   };
   hooks.onStop = sync;

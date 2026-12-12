@@ -1,6 +1,7 @@
+import { MATERIAL } from './material.js';
 import { lessons } from './lecciones.js';
 import { CHAPTERS, chapterById, isChapterDone, doneCount, nextChapter, taskTotal, chapterTaskCount, LOGROS, earned } from './logros.js';
-import { esc, prefs, store, ICON } from './ui.js';
+import { esc, prefs, store, ICON, trial } from './ui.js';
 import { OPEN_MIDI, PREF, noteName } from './theory.js';
 import { createMetronome, tapper } from './tecnica-metro.js';
 import { icon } from './icons.js';
@@ -39,17 +40,18 @@ function track(c, active) {
   const tasks = chapterTaskCount(c), labs = c.pl.secs.filter((_,i)=>readState(c,i)).length;
   return `<li class="track${active?' selected':''}">
     <div class="track-line">
-      <a class="track-open" href="#/capitulos/${c.id}">
+      <button class="track-open track-more" aria-controls="list-${c.id}" aria-expanded="false" title="Ver lecciones de ${esc(c.short)}">
         <span class="track-no">${done?icon('check'):String(c.n).padStart(2,'0')}</span>
         ${cover(c.n)}
         <div class="track-copy"><strong>${esc(chapterName(c))}</strong>
         <small>${done?'Completado':labs ? labs+' de '+n+' prácticas' : n+(n===1?' lección':' lecciones')}<i></i>${tasks?tasks+'/':''}${taskTotal(c)} ${c.id==='p5'?'ejercicios':c.id==='final'?'tareas':'actividades'}</small></div>
-      </a>
-      <a class="open-lab" href="${sectionURL(c,Math.max(0,c.pl.secs.findIndex((_,i)=>!readState(c,i))),'practica')}" aria-label="Practicar ${esc(c.short)}" title="Abrir práctica guiada">${sound}<span>Practicar</span></a>
-      <button class="track-more" aria-label="Ver lecciones de ${esc(c.short)}" aria-controls="list-${c.id}" aria-expanded="false">${ICON.next}</button>
+        ${ICON.next}
+      </button>
+      <a class="open-lab" href="${sectionURL(c,Math.max(0,c.pl.secs.findIndex((_,i)=>!readState(c,i))),'practica')}" aria-label="Practicar ${esc(c.short)}" title="Abrir práctica guiada"><span>Practicar</span>${ICON.play}</a>
+
     </div>
     <ol id="list-${c.id}" class="tracks-inner" hidden>
-      ${c.pl.secs.map((s,i)=>`<li><a href="${sectionURL(c,i)}"><span>${readState(c,i)?icon('check'):i+1}</span>${esc(lessons[c.id][i][0])}${arrow}</a></li>`).join('')}
+      ${c.pl.secs.map((s,i)=>`<li><a href="${sectionURL(c,i)}"><span>${readState(c,i)?icon('check'):i+1}</span>${esc(lessons[c.id][i][0])}</a><a class="jump-notes" href="${sectionURL(c,i,'apuntes')}" aria-label="Apuntes de ${esc(lessons[c.id][i][0])}">${icon('capitulos')} Apuntes</a></li>`).join('')}
       <li><a href="#/capitulos/${c.id}/cierre"><span>${icon('trofeo')}</span>${c.check ? c.parallel ? 'Mi rutina' : 'Entrega' : 'Desafío'}${arrow}</a></li>
     </ol>
   </li>`;
@@ -119,11 +121,18 @@ export function showHome(root) {
         <p>${esc(subtitle)}</p>
         <div class="hero-actions">
           <a class="begin" href="#/capitulos/${c.id}">${resume?'Continuar':c.id==='final'?'Empezar proyecto':'Empezar pilar'}${arrow}</a>
-          <button class="listen" title="${examples[c.n-1]}" aria-pressed="false">${sound}<span>Escuchar ejemplo</span></button>
+          <button class="listen" title="${examples[c.n-1]}" aria-pressed="false">${sound}<span>Escuchar</span></button>
+          <button class="sample-loop" aria-label="Repetir ejemplo en bucle" aria-pressed="false" title="Repetir ejemplo en bucle">∞</button>
         </div>
       </div>
       <div class="record">${instrument()}<output class="heard" aria-live="polite" hidden></output><button type="button" class="open-explorer" aria-haspopup="dialog">${cube}Diapasón 3D</button></div>
     </section>
+    <nav class="jump-bar" aria-label="Accesos rápidos">
+      <button data-find="tabs" aria-haspopup="dialog">${icon('info')}Tablaturas <small>${MATERIAL.length}</small></button>
+      <a href="#/tecnica/ejercicios">${icon('ejercicios')}Ejercicios técnicos</a>
+      <a href="#/teoria/oido-funcional/rapida">${icon('oido-funcional')}Prueba de oído</a>
+      ${trial?'<a href="#/info/escala/9/penta-menor">'+icon('escalas')+'Escalas y arpegios</a>':'<a href="?prueba=1#/capitulos" title="Recorré el curso sin modificar tu avance">'+icon('play')+'Probar sin guardar</a>'}
+    </nav>
     <div class="studio">
       <section class="course">
         <header class="course-head"><h2>Tu recorrido</h2>
@@ -135,7 +144,7 @@ export function showHome(root) {
         <div class="quick-list">
           <a href="#/teoria/oido-funcional/practica">${icon('oido-funcional')}Entrenar el oído${ICON.next}</a>
           <a href="#/info/escala/9/penta-menor">${icon('info')}Explorar el diapasón${ICON.next}</a>
-          <a href="#/tecnica/ejercicios">${icon('ejercicios')}Ejercicios técnicos${ICON.next}</a>
+          <button data-find="lecciones" aria-haspopup="dialog">${icon('capitulos')}Índice de lecciones${ICON.next}</button>
         </div>
         ${awards()}
       </aside>
@@ -145,6 +154,9 @@ export function showHome(root) {
   const page = root.firstElementChild;
   const stopMetro = bindMetro(page.querySelector('.mini-metro'));
   const listen = page.querySelector('.listen'), message=page.querySelector('.heard');
+  const loop=page.querySelector('.sample-loop');
+  const looping=()=>loop.getAttribute('aria-pressed')==='true';
+  loop.onclick=()=>loop.setAttribute('aria-pressed',String(!looping()));
   const strings = [...page.querySelectorAll('[data-string]')];
   const note = midi => noteName(PREF[midi%12], prefs.notation);
   let clear;
@@ -152,7 +164,7 @@ export function showHome(root) {
     clearTimeout(clear);
     message.hidden = true;
     listen.setAttribute('aria-pressed','false');
-    listen.innerHTML = sound + '<span>Escuchar ejemplo</span>';
+    listen.innerHTML = sound + '<span>Escuchar</span>';
     strings.forEach(g=>g.classList.remove('plucked'));
   }
   function pluck(g) {
@@ -181,7 +193,7 @@ export function showHome(root) {
     const seq=samples[c.id].map(midi=>({midi,key:midi}));
     listen.setAttribute('aria-pressed','true');
     listen.innerHTML=ICON.stop+'<span>Detener</span>';
-    audio.play(seq,{bpm:+page.querySelector('#tempoSlider').value,onNote:midi=>{
+    audio.play(seq,{loop:looping,bpm:()=>+page.querySelector('#tempoSlider').value,onNote:midi=>{
       if(midi==null)return;
       message.hidden=false;
       message.textContent=examples[c.n-1]+' · '+note(midi);

@@ -1,6 +1,6 @@
 // Enrutador de Pilares: #/capitulos[/pilar[/desafio]], #/info[/p3|/mastil], #/teoria[/ejercicio], #/tecnica[/herramienta]
 // Cada sección es un módulo con mount(el) (una vez), route(sub) (en cada cambio) y leave() (al salir).
-import { $, prefs, setPref, onPrefs, toast, store } from './ui.js';
+import { $, prefs, setPref, onPrefs, toast, store, trial } from './ui.js';
 import { icon } from './icons.js';
 import * as motion from './motion.js';
 import { initSearch } from './buscar.js';
@@ -9,6 +9,16 @@ import { initVisor } from './visor.js';
 // toda figura se puede ver en pantalla completa y descargar (antes de los demás oyentes de Atrás y del teclado)
 initSearch();
 initVisor();
+if (trial) {
+  document.body.classList.add('trial');
+  $('trialExit').hidden = false;
+  const home = new URL(location.href);
+  home.searchParams.delete('prueba');
+  home.hash = '#/capitulos';
+  $('trialExit').href = home.href;
+  $('trialSwitch').href = home.href;
+  $('trialSwitch').textContent = 'Salir de la prueba y volver al programa';
+}
 
 document.querySelectorAll('.tabs [data-ico], #handBtn [data-ico]').forEach((i) => (i.outerHTML = icon(i.dataset.ico)));
 let navigation = 0;
@@ -64,7 +74,8 @@ async function route() {
     loaded[sec].mount?.($(`v-${sec}`));
   }
   const changed = current !== sec;
-  if (changed || sec !== "info") window.scrollTo(0, 0);
+  // Capítulos gestiona su propia posición de lectura al alternar pestañas.
+  if (changed || (sec !== 'info' && sec !== 'capitulos')) window.scrollTo(0, 0);
   current = sec;
   const prevHtml = $(`v-${sec}`).firstElementChild;
   loaded[sec].route?.(sub);
@@ -117,12 +128,24 @@ applyTheme();
 let open = false;
 function renderSettings() {
   document.querySelectorAll('#settings .seg[data-set]').forEach((seg) => {
-    seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', prefs[seg.dataset.set] === b.dataset.v));
+    seg.querySelectorAll('button').forEach(b => {
+      const on = prefs[seg.dataset.set] === b.dataset.v;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
   });
 }
 function toggleSettings(show = !open) {
   open = show;
-  if (show) renderSettings();  $('settings').hidden = !show;
+  if (show) {
+    renderSettings();
+    if (!trial) {
+      const test = new URL(location.href);
+      test.searchParams.set('prueba', '1');
+      $('trialSwitch').href = test.href;
+    }
+  }
+  $('settings').hidden = !show;
   $('scrim').hidden = !show;
   $('setBtn').setAttribute('aria-expanded', show);
   if (show) $('settings').querySelector('button.on, button')?.focus({ preventScroll: true });

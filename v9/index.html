@@ -40,6 +40,8 @@
 <link rel="stylesheet" href="mastil.css">
 <link rel="stylesheet" href="explorar.css">
 <link rel="stylesheet" href="anclajes.css">
+<link rel="stylesheet" href="reproductor.css">
+<link rel="stylesheet" href="recorrido.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ff7134' d='M1 29 10 3h6L7 29zm10 0L20 3h6l-9 26zm12-16 3-10h6l-3 10z'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -54,6 +56,7 @@
     <a href="#/teoria" data-sec="teoria"><i data-ico="teoria"></i><span>Teoría</span></a>
     <a href="#/tecnica" data-sec="tecnica"><i data-ico="tecnica"></i><span>Técnica</span></a>
   </nav>
+  <a id="trialExit" class="trial-exit" href="?#/capitulos" hidden aria-label="Salir del modo de prueba"><span>Prueba</span> Salir</a>
   <button class="ib find-btn" id="searchBtn" aria-label="Buscar en Pilares" title="Buscar (Ctrl o ⌘ + K)" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></button>
   <button class="ib hand-btn" id="handBtn" aria-label="Guitarra en mano" aria-pressed="false" title="Guitarra en mano: pantalla encendida, letra grande y avance con pedal"><i data-ico="guitarra"></i><span class="hb-t">Guitarra en mano</span></button>
   <button class="ib" id="themeBtn" aria-label="Cambiar tema">
@@ -172,6 +175,8 @@
   <div class="find-input"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
   <input type="search" id="query" aria-label="Buscar" placeholder="Buscá un tema, ejercicio o escala" autocomplete="off" autofocus>
   <button class="ib sm" data-dismiss aria-label="Cerrar búsqueda">✕</button></div>
+  <div id="findScopes" role="group" aria-label="Filtrar por tipo"></div>
+  <div class="find-meta"><span id="findCount" role="status"></span><select id="findPillar" aria-label="Filtrar por pilar" hidden></select></div>
   <div id="findResults"></div>
 </dialog>
 <!-- Configuración (global) -->
@@ -182,6 +187,7 @@
       <button data-theme-choice="light">Claro</button><button data-theme-choice="dark">Oscuro</button><button data-theme-choice="auto">Sistema</button>
     </div>
   </div>
+  <div class="row trial-row"><a id="trialSwitch" href="?prueba=1#/capitulos">Probar sin guardar</a><small class="note">En modo de prueba, los avances se descartan al salir o recargar.</small></div>
   <div class="row"><span>Nombres de notas</span>
     <div class="seg" data-set="notation"><button data-v="latin">Do Re Mi</button><button data-v="english">C D E</button></div></div>
   <div class="row"><span>Sonido</span>

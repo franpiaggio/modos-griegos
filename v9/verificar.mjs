@@ -13,10 +13,19 @@ import { MATERIAL } from './material.js';
 
 globalThis.window = { addEventListener() {} };
 globalThis.matchMedia = () => ({ matches:false });
-const { catalog } = await import('./buscar.js');
+const { catalog, results } = await import('./buscar.js');
 const { sectionHtml } = await import('./pilares-view.js');
 const { hojaOf, hojaHref } = await import('./hoja.js');
 const search = new Map(catalog().map(x=>[x.href, x]));
+const items=catalog();
+assert.equal(results(items,'lecciones','').length,37);
+assert.equal(results(items,'tabs','').length,66);
+assert.equal(results(items,'ejercicios','prueba rapida').length,10);
+assert(results(items,'todo','pentatonica').length>2);
+for(const {id} of CHAPTERS) {
+  const expected=MATERIAL.filter(x=>x.cap===id).map(hojaHref);
+  assert.deepEqual(results(items,'tabs','',id).map(x=>x.href),expected);
+}
 const strings = [...instrument().matchAll(/data-string="(\d+)"/g)].map(m=>+m[1]);
 assert.deepEqual(strings, [6,5,4,3,2,1]);
 store.set('prueba', { nota:'Re' });
@@ -112,3 +121,20 @@ if (process.argv[2]) {
   }
   console.log('HTML autónomo con 80 muestras de audio idénticas a las originales.');
 }
+
+// Una sesión de prueba no puede leer ni sobrescribir el progreso real.
+globalThis.location = new URL('https://example.org/v9/?prueba=1#/capitulos');
+let writes=0;
+Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+  getItem:key=>key.endsWith('appearance')?'"dark"':'{"p1-0":true}',
+  setItem:()=>writes++,
+}});
+const demo=await import('./ui.js?test-trial');
+assert(demo.trial);
+assert.equal(demo.store.get('appearance'),'dark');
+assert.deepEqual(demo.store.get('lab.done',{}),{});
+demo.store.set('lab.done',{'p1-1':true});
+assert.deepEqual(demo.store.get('lab.done'),{'p1-1':true});
+demo.setPref('notation','english');
+assert.equal(writes,0);
+console.log('Buscador, filtros por pilar y aislamiento de la sesión de prueba verificados.');

@@ -1,7 +1,8 @@
 // Una sola proyección para explorar, resolver la práctica y escuchar tablaturas.
 // Los puntos son los mismos que en 2D. Solo se crea el lienzo al elegir 3D.
 import { geometry, drawNeck, fret, clamp } from './diapason.js';
-import { store, toast } from './ui.js';
+import { prefs, store, toast } from './ui.js';
+import { noteName, PREF, OPEN_PC } from './theory.js';
 
 const icon = d => '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>';
 export const cube = icon('M12 2 21 7v10l-9 5-9-5V7ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5');
@@ -37,11 +38,13 @@ export function windowFor(points, active, current, limit=8) {
   return bound(clamp(Math.floor((min+max-count+1)/2),first,last-count+1));
 }
 
-export function createScene({host,after,points=[],onPick,onFret,compact=false}) {
+export function createScene({host,after,points=[],onPick,onFret,compact=false,glide=false}) {
   const root=document.createElement('div');
   root.className='neck-scene'+(compact?' neck-compact':'');
   root.innerHTML=`<div class="nd-surface" role="group" aria-label="Diapasón 3D. Arrastrá para girar.">
-    <canvas aria-hidden="true"></canvas><div class="nd-points"></div>
+    <canvas aria-hidden="true"></canvas>
+    <div class="nd-strings" aria-hidden="true">${[1,2,3,4,5,6].map(s=>`<span><b>${s}</b><i>${noteName(PREF[OPEN_PC[s]],prefs.notation)}</i></span>`).join('')}</div>
+    <div class="nd-points"></div>
   </div>
   <div class="nd-row">
     <div class="nd-map" aria-hidden="true">
@@ -51,6 +54,7 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false}) 
         ${frets.map(f=>`<line x1="${miniX(f)}%" x2="${miniX(f)}%" y1="0" y2="100%" stroke-width="${f===0?3:1}"/>`).join('')}
         ${[3,5,7,9,12,15,17,19,21,24].map(f=>(f%12===0?[33,67]:[50]).map(y=>`<circle cx="${(miniX(f-1)+miniX(f))/2}%" cy="${y}%" r="1.6"/>`).join('')).join('')}
       </svg><div class="nd-lights"></div>
+      <div class="nd-ruler" aria-hidden="true">${[0,3,5,7,9,12,15,17,19,21,24].map(f=>`<span style="left:${(miniX(f-1)+miniX(f))/2}%">${f}</span>`).join('')}</div>
     </div>
     <div class="nd-controls">
       <button type="button" data-view3="angle" title="Vista frontal" aria-label="Vista frontal" aria-pressed="false">${orbit}<span>Frente</span></button>
@@ -61,11 +65,16 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false}) 
   if (after) after.after(root); else host.append(root);
   const get=s=>root.querySelector(s);
   const plane=get('.nd-surface'), layer=get('.nd-points'), canvas=get('canvas');
+  const strings=root.querySelectorAll('.nd-strings span');
   const map=get('.nd-map'), zone=get('.nd-position'), lights=get('.nd-lights');
   const angleButton=get('[data-view3="angle"]'), leftButton=get('[data-view3="left"]');
+  const hint=glide ? 'Tocá o deslizá sobre las notas. Arrastrá el fondo para girar.' : 'Arrastrá para girar.';
+  plane.setAttribute('aria-label','Diapasón 3D. '+hint+' Flechas para recorrer las notas. Mayús y flechas para girar.');
+  plane.title=hint+(glide ? ' Usá las teclas del 1 al 6 para tocar cada cuerda.' : '');
   const ctx=canvas.getContext('2d',{alpha:false});
   if (!ctx) { root.remove(); throw Error('Canvas no disponible'); }
   let view={...defaults}, left=!!store.get('neck.left',false), current=null, down, mapFinger, suppress=false;
+  let cursor=null, manual=false;
   let state={points,active:[],hit:[],guide:[],miss:[]};
   let plotted=normalize(points), markers=[], disposed=false, frame=0, lastKey='', lastMarks='', viewRange=null;
   function request() {
@@ -77,18 +86,30 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false}) 
     request();
   }
   function resetView() { rotate(defaults.angle,defaults.turn); }
+  function pointCursor(index, focus=false) {
+    const target=markers.find(m=>m.p.index===index);
+    if(!target)return;
+    if(cursor!==index || target.button.tabIndex!==0) {
+      cursor=index;
+      for(const m of markers)m.button.tabIndex=m===target ? 0 : -1;
+    }
+    if(focus && document.activeElement!==target.button)target.button.focus({preventScroll:true});
+  }
   function paint() {
-    map.classList.toggle('can-move',!!onFret || !!wide());
     const visible=plotted.filter(p=>p.f>=current.low && p.f<=current.high);
-    const ids=visible.map(p=>p.index+'-'+p.s+'-'+p.f).join(',');
+    // Los botones se conservan al cambiar de posición para no perder el foco.
+    const ids=visible.map(p=>p.index).join(',');
     if(lastMarks!==ids) {
       lastMarks=ids;
       markers=visible.map(({index})=>{
         const button=document.createElement('button');
         button.setAttribute('type','button');
+        button.tabIndex=-1;
         button.dataset.spot=String(index);
+        button.onfocus=()=>pointCursor(index);
         button.onclick=e=>{
-          if (e.detail && suppress) return;
+          if(e.detail && suppress)return;
+          pointCursor(index);
           onPick?.(index);
         };
         const tag=document.createElement('span');
@@ -98,30 +119,61 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false}) 
       layer.replaceChildren(...markers.map(m=>m.button));
     }
     visible.forEach((p,k)=>{
-      const {button,tag}=markers[k];
-      const [x,y]=viewRange.point(p.s,p.f), on=state.active.includes(p.index), guide=state.guide.includes(p.index);
+      const item=markers[k], {button,tag}=item;
+      const on=state.active.includes(p.index), guide=state.guide.includes(p.index);
+      const classes=['nd-spot',p.role||'normal',on?'sounding':'',state.hit.includes(p.index)?'played':'',
+         guide?'guided':'',state.miss.includes(p.index)?'miss':'',p.shape==='sq'?'square':''].join(' ');
+      if(button.className!==classes)button.className=classes;
+      // Tocar una nota no recalcula las dimensiones de todo el instrumento.
+      if(item.p===p && item.layout===viewRange)return;
+      const [x,y]=viewRange.point(p.s,p.f);
       const [nx,ny]=viewRange.point(p.s===6?5:p.s+1,p.f);
       const size=Math.hypot(nx-x,ny-y);
-      const dia=clamp(Math.min(size*.86,viewRange.sx*(fret(p.f)-fret(p.f-1))*.81),15,compact?25:34);
+      const cell=viewRange.sx*(fret(p.f)-fret(p.f-1));
+      Object.assign(item,{p,x,y,size,cell,layout:viewRange});
+      const dia=clamp(Math.min(size*.86,cell*.81),15,compact?25:34);
       const label=String(p.label || p.name || '');
-      const classes=['nd-spot',p.role||'normal',on?'sounding':'',state.hit.includes(p.index)?'played':'',
-         guide?'guided':'',state.miss.includes(p.index)?'miss':'',p.shape==='sq'?'square':''];
-      button.className=classes.join(' ');
       button.style.left=x+'px';button.style.top=y+'px';
       button.style.setProperty('--d',dia+'px');
       button.style.setProperty('--tap',clamp(size*.98,dia,42)+'px');
+      button.style.setProperty('--tap-x',clamp(cell*.89,dia,glide?54:42)+'px');
       button.style.setProperty('--fs',clamp(dia*(label.length>3 ? .32 : label.length>2 ? .405 : .49),9,14)+'px');
       const desc=(p.name||label)+' · '+p.s+'.ª cuerda · '+(p.f?'traste '+p.f:'al aire');
       button.setAttribute('aria-label',desc);
       button.title=desc;
-      tag.textContent=label;
+      if(tag.textContent!==label)tag.textContent=label;
+    });
+    if(visible.length)pointCursor(visible.find(p=>p.index===cursor)?.index ??
+      visible.find(p=>state.guide.includes(p.index))?.index ??
+      visible.find(p=>p.role!=='quiet')?.index ?? visible[0].index);
+    const glow=plotted.filter(p=>state.active.includes(p.index)||state.guide.includes(p.index));
+    strings.forEach((tag,i)=>{
+      const [x,y]=viewRange.stringLabel(i+1);
+      tag.style.left=x+'px';tag.style.top=clamp(y,11,viewRange.h-11)+'px';
+      tag.classList.toggle('on',glow.some(p=>p.s===i+1));
     });
     const start=miniX(current.low-1),end=miniX(current.high);
     zone.style.left=start+'%';zone.style.width=(end-start)+'%';
     map.classList.toggle('is-left',left);
+    const movable=!!onFret||wide();
+    map.classList.toggle('can-move',movable);
+    map.tabIndex=movable ? 0 : -1;
+    map.setAttribute('aria-hidden',String(!movable));
+    if(movable){
+      map.setAttribute('role','slider');
+      map.title='Arrastrá para cambiar de traste';
+      map.setAttribute('aria-label','Trastes visibles');
+      const {min,max}=limits();
+      map.setAttribute('aria-valuemin',min);
+      map.setAttribute('aria-valuemax',max);
+      map.setAttribute('aria-valuenow',current.low);
+      map.setAttribute('aria-valuetext','Trastes '+current.low+' a '+current.high);
+    } else {
+      map.removeAttribute('role');
+      map.removeAttribute('title');
+    }
     leftButton.setAttribute('aria-pressed',String(left));
     angleButton.setAttribute('aria-pressed',String(view.angle===0 && view.turn===0));
-    const glow=plotted.filter(p=>state.active.includes(p.index)||state.guide.includes(p.index));
     lights.innerHTML=glow.map(p=>`<i style="left:${(miniX(p.f-1)+miniX(p.f))/2}%;top:${p.s*100/7}%"></i>`).join('');
   }
   function render() {
@@ -129,7 +181,7 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false}) 
     if(disposed || !width || !height) return;
     const light=document.documentElement.dataset.theme==='light';
     const ratio=Math.min(2.5,window.devicePixelRatio||1);
-    const n=windowFor(plotted,state.active.length ? state.active : state.guide,current,width<520?6:8);
+    const n=windowFor(plotted,manual ? [] : state.active.length ? state.active : state.guide,current,width<520?6:8);
     current=n;
     const key=[width,height,ratio,n.low,n.high,view.angle,view.turn,left,light].join('|');
     if(key!==lastKey){
@@ -151,26 +203,73 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false}) 
       }
       plotted=next;
     }
+    if(change.points||change.guide||change.active)manual=false;
     Object.assign(state,change);
     request();
   }
+  function strike(index) {
+    down.index=index;
+    pointCursor(index);
+    onPick?.(index);
+  }
+  // Se conserva el gesto con el que empezó el contacto. Al cruzar espacios
+  // vacíos entre trastes un barrido nunca se convierte en un giro.
+  function sweep(e) {
+    const rect=plane.getBoundingClientRect();
+    if(!rect.width||!rect.height||!viewRange)return;
+    const x=(e.clientX-rect.left)*viewRange.w/rect.width;
+    const y=(e.clientY-rect.top)*viewRange.h/rect.height;
+    const dx=x-down.x,dy=y-down.y;
+    const steps=clamp(Math.ceil(Math.hypot(dx,dy)/10),1,48);
+    // Muestrear también entre dos eventos permite rasguear las seis cuerdas
+    // aunque el navegador agrupe movimientos rápidos. El margen evita rebotes.
+    for(let i=1;i<=steps;i++) {
+      const px=down.x+dx*i/steps,py=down.y+dy*i/steps;
+      let best, distance=1;
+      for(const m of markers) {
+        const ux=(px-m.x)/m.cell,uy=(py-m.y)/m.size;
+        if(Math.abs(ux)>.75 || Math.abs(uy)>.8)continue;
+        const d=ux*ux+uy*uy-(down.index===m.p.index ? .15 : 0);
+        if(d<distance){distance=d;best=m;}
+      }
+      if(best && best.p.index!==down.index)strike(best.p.index);
+    }
+    down.x=x;down.y=y;
+  }
   plane.onpointerdown=e=>{
-    if(down || e.button!==0)return;
+    if(down || mapFinger || e.button!==0)return;
+    const button=e.target.closest('.nd-spot');
+    if(glide && button) {
+      e.preventDefault();
+      const marker=markers.find(m=>m.button===button);
+      if(!marker)return;
+      down={id:e.pointerId,x:marker.x,y:marker.y,playing:true};
+      suppress=true;
+      plane.setPointerCapture?.(e.pointerId);
+      plane.classList.add('strumming');
+      if(e.pointerType==='mouse')button.focus({preventScroll:true});
+      strike(marker.p.index);
+      return;
+    }
     suppress=false;
     down={id:e.pointerId,x:e.clientX,y:e.clientY,...view};
   };
   plane.onpointermove=e=>{
     if(!down || down.id!==e.pointerId)return;
+    if(down.playing){sweep(e);return;}
     const dx=e.clientX-down.x,dy=e.clientY-down.y;
     if(!suppress && Math.hypot(dx,dy)<5)return;
     if(!suppress) {suppress=true;plane.setPointerCapture?.(e.pointerId);plane.classList.add('rotating');}
     rotate(down.angle+dy/165,down.turn+dx*(left?-1:1)/Math.max(266,plane.clientWidth*.65));
   };
   plane.onpointerup=plane.onpointercancel=plane.onlostpointercapture=e=>{
-    if(down?.id===e.pointerId){down=null;plane.classList.remove('rotating');}
+    if(down?.id!==e.pointerId)return;
+    if(down.playing && e.type==='pointerup' && e.pointerType==='mouse')pointCursor(down.index,true);
+    down=null;
+    plane.classList.remove('rotating','strumming');
   };
   plane.onpointerleave=e=>{ if(!suppress && e.pointerType==='mouse')down=null; };
-  plane.ondblclick=e=>{if(!e.target.closest('button'))resetView();};
+  plane.ondblclick=e=>{if(!suppress && !e.target.closest('button'))resetView();};
   angleButton.onclick=()=>view.angle===0 && view.turn===0?resetView():rotate(0,0);
   leftButton.onclick=()=>{
     left=!left;
@@ -178,36 +277,91 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false}) 
     request();
   };
   get('[data-view3="reset"]').onclick=resetView;
-  root.onkeydown=e=>{
-    if(!['ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].includes(e.key))return;
-    e.preventDefault();e.stopPropagation();
-    const dx=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;
-    const dy=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;
-    rotate(view.angle+.08*dy,view.turn+.06*dx*(left?-1:1));
-  };
-  const wide=()=>plotted.length && Math.max(...plotted.map(p=>p.f))-Math.min(...plotted.map(p=>p.f))>= (plane.clientWidth<520?6:8);
-  const seek=e=>{
-    const r=map.getBoundingClientRect();
-    let x=(e.clientX-r.left)/r.width;
-    if(left)x=1-x;
-    const f=frets.find(n=>miniX(n)>=x*100)??24;
-    if(onFret) onFret(f);
-    else if(current && wide()){
-      const span=current.high-current.low;
-      const low=clamp(f-Math.floor(span*.5),0,24-span);
+
+  function wide() {
+    const fs=plotted.map(p=>p.f);
+    return Math.max(...fs)-Math.min(...fs)>=(plane.clientWidth<520?6:8);
+  }
+  function limits(){
+    const span=current.high-current.low;
+    const fs=plotted.map(p=>p.f);
+    return {span,min:onFret ? 0 : Math.min(...fs),max:(onFret ? 24 : Math.max(...fs))-span};
+  }
+  function seek(start,{span,min,max},step=0) {
+    const low=clamp(start,min,max);
+    if(onFret)onFret(low+Math.floor(span/2),step);
+    else {
       current={low,high:low+span};
+      manual=true;
       state.active=[];
       request();
     }
-  };
+  }
+  function mapFret(e) {
+    const r=map.getBoundingClientRect();
+    const x=(e.clientX-r.left)/r.width;
+    return frets.find(n=>miniX(n)>=(left?1-x:x)*100)??24;
+  }
   map.onpointerdown=e=>{
-    if(e.button!==0||(!onFret&&!wide()))return;
-    mapFinger=e.pointerId;
+    if(down||mapFinger||e.button!==0||!current||(!onFret&&!wide()))return;
+    const f=mapFret(e), bounds=limits();
+    const inside=f>=current.low && f<=current.high;
+    const offset=inside ? f-current.low : Math.floor(bounds.span/2);
+    mapFinger={id:e.pointerId,offset,bounds,f};
     map.setPointerCapture?.(e.pointerId);
-    seek(e);
+    map.classList.add('dragging');
+    if(!inside)seek(f-offset,bounds);
   };
-  map.onpointermove=e=>{if(mapFinger===e.pointerId)seek(e);};
-  map.onpointerup=map.onpointercancel=map.onlostpointercapture=()=>{mapFinger=null;};
+  map.onpointermove=e=>{
+    if(mapFinger?.id!==e.pointerId)return;
+    const f=mapFret(e);
+    if(f===mapFinger.f)return;
+    mapFinger.f=f;
+    seek(f-mapFinger.offset,mapFinger.bounds);
+  };
+  map.onpointerup=map.onpointercancel=map.onlostpointercapture=e=>{
+    if(mapFinger?.id!==e.pointerId)return;
+    mapFinger=null;
+    map.classList.remove('dragging');
+  };
+
+  function navigate(marker,df,ds){
+    const {s,f}=marker.p;
+    const candidates=markers.filter(({p})=>ds ? (p.s-s)*ds>0 : p.s===s && (p.f-f)*df>0);
+    const score=p=>Math.abs(p.s-s)*25+Math.abs(p.f-f);
+    candidates.sort((a,b)=>score(a.p)-score(b.p));
+    const target=candidates[0];
+    if(target){
+      pointCursor(target.p.index,true);
+      if(glide)onPick?.(target.p.index);
+    } else if(glide && onFret && df && f+df>=0 && f+df<=24){
+      // En el borde se desplaza un solo traste. La misma tecla conserva
+      // tanto la cuerda como el foco en la nueva ventana.
+      seek(current.low+df,limits());
+      if(current===null)render();
+      pointCursor(marker.p.index,true);
+      onPick?.(marker.p.index);
+    }
+  }
+  root.onkeydown=e=>{
+    if(e.ctrlKey||e.altKey||e.metaKey||!current)return;
+    const dx=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;
+    const dy=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;
+    const df=dx*(left?-1:1);
+    if(map.contains(e.target) && (onFret||wide())) {
+      const bounds=limits(), span=bounds.span+1;
+      const jump={Home:bounds.min,End:bounds.max,PageUp:current.low-span,PageDown:current.low+span};
+      if(!dx && !dy && !Object.hasOwn(jump,e.key))return;
+      e.preventDefault();e.stopPropagation();
+      seek(jump[e.key]??(current.low+df-dy),bounds,df-dy);
+      return;
+    }
+    if(!dx && !dy)return;
+    e.preventDefault();e.stopPropagation();
+    const marker=markers.find(m=>m.button===e.target);
+    if(!e.shiftKey && marker)navigate(marker,df,dy);
+    else rotate(view.angle+.08*dy,view.turn+.06*df);
+  };
   const resize=typeof ResizeObserver==='function'?new ResizeObserver(request):null;
   resize?.observe(plane);
   const theme=new MutationObserver(request);
@@ -227,14 +381,14 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false}) 
   }};
 }
 
-export function attachNeck({button,flat,scope,points,onPick,compact=false}){
+export function attachNeck({button,flat,scope,points,onPick,onFret,compact=false}){
   const key='diapason.'+scope;
   let scene=null;
   const data={points};
   function change(on){
     if(on && !scene){
       try {
-        scene=createScene({after:flat,points:data.points,onPick,compact});
+        scene=createScene({after:flat,points:data.points,onPick,onFret,compact});
         scene.set(data);
       } catch (error) {
         console.error(error);

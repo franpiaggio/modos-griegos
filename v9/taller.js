@@ -1,6 +1,6 @@
 // Talleres del diapasón. Las respuestas se comprueban por cuerda y traste
 // sobre las posiciones del programa, no por el nombre de la nota solamente.
-import { ICON, prefs, esc } from './ui.js';
+import { ICON, prefs, esc, store } from './ui.js';
 import { midiOf, parseNote, notePc, noteName, transpose, ivSemis, scaleById, chordById } from './theory.js';
 import { posMarks, modePos, arpMarks, chordShape, chordFret, chordName } from './figuras.js';
 import { PILARES } from './pilares.js';
@@ -206,7 +206,7 @@ function extensions(i,v) {
 const generators = { p1:pentatonics, p2:chords, p4:modal, p6:extensions };
 export const fretboardRounds = (id, section, variation = 0) => generators[id](section, variation);
 const repeat = (n, fn) => Array.from({length:n}, (_,k)=>fn(k)).join('');
-const position = p => 'cuerda '+p.s+', traste '+p.f;
+const position = p => 'cuerda '+p.s+(p.f?', traste '+p.f:' al aire');
 const dot = p => p.iv === '1' ? 'root' : p.color ? 'color' : '';
 const hint = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18v-1c0-3-4-4-4-8a7 7 0 1 1 14 0c0 4-4 5-4 8v1zm1 3h4"/></svg>';
 
@@ -240,102 +240,151 @@ function neck(r) {
   </div>`;
 }
 
+const speeds = [.5,.75,1,1.25,1.5];
+const describe = p => p.name+' · '+position(p)+' · grado '+pretty(p.fromBase || p.iv);
+const repeatIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 3 8"/></svg>';
+
 export function mountExercise(el, chapterId, sectionIndex, onComplete) {
   let variation=0, rounds=fretboardRounds(chapterId,sectionIndex), number=0, cursor=0;
-  let spatial, root, board, sequence, status, transport, replay, next, help, trace;
-  let guided=true, labels='notes', done=false, marked=false, playing=false;
-  const timers=[], sources=[];
+  let spatial, root, board, sequence, status, transport, replay, next, help, trace, practice;
+  let guided=true, labels='notes', done=false, marked=false, free=false;
+  let playing=false, looping=false, audition=-1, picked=null;
+  let speed=store.get('taller.speed',1);
+  if (!speeds.includes(speed)) speed=1;
+  const timers=new Set(), sources=new Set();
   const get = sel=>root.querySelector(sel);
   const current = ()=> rounds[number];
-  const pointButton = p=> board[current().points.indexOf(p)];
-  const schedule = (fn,ms)=>timers.push(setTimeout(fn,ms));
+  const schedule = (fn,ms)=>{
+    const id=setTimeout(()=>{ timers.delete(id); fn(); },ms);
+    timers.add(id);
+  };
+  function track(...nodes) {
+    for(const src of nodes) {
+      sources.add(src);
+      src.onended=()=>sources.delete(src);
+    }
+  }
 
   function stop() {
-    playing=false;
-    spatial?.set({active:[]});
-    for(const id of timers.splice(0)) clearTimeout(id);
-    for(const src of sources.splice(0)) { try { src.stop(); } catch {} }
-    if (!transport) return;
-    transport.innerHTML=ICON.play+'Escuchar';
-    transport.setAttribute('aria-pressed','false');
-    root.querySelectorAll('.is-sounding').forEach(x=>x.classList.remove('is-sounding'));
+    const refresh = playing || audition!==-1 || picked;
+    playing=false; audition=-1; picked=null;
+    for(const id of timers) clearTimeout(id);
+    timers.clear();
+    for(const src of sources) { try { src.stop(); } catch {} }
+    sources.clear();
+    if (refresh && transport) {
+      transport.innerHTML=ICON.play+'Escuchar';
+      transport.setAttribute('aria-pressed','false');
+      update();
+    }
   }
-  function sound() {
-    const was=playing;
+
+  function sound(start=0) {
     stop();
-    if (was) return;
-    const r=current();
-    const now=audio.getCtx().currentTime+.06;
-    const step=.46;
+    const r=current(), step=.46/speed;
+    const ctx=audio.getCtx();
     playing=true;
     transport.innerHTML=ICON.stop+'Parar';
     transport.setAttribute('aria-pressed','true');
-    if(r.degrees) sources.push(...audio.chordAt(r.backing,now,step*r.path.length,.02,.37));
-    r.path.forEach((p,i)=>{
-      const delay=step*i+(r.degrees ? .35 : 0);
-      sources.push(audio.noteAt(p.midi,now+delay,.34,.75));
-      schedule(()=> {
-        root.querySelectorAll('.is-sounding').forEach(x=>x.classList.remove('is-sounding'));
-        trace.slice(0,i).forEach(line=>line.classList.add('is-sounding'));
-        pointButton(p).classList.add('is-sounding');
-        spatial?.set({active:[r.points.indexOf(p)]});
-        sequence[i].classList.add('is-sounding');
-      },delay*1000+60);
-    });
-    schedule(stop,(r.path.length*step+.85)*1000);
+    // Programar una vuelta por vez en el reloj del audio. El índice de
+    // escucha nunca mueve el cursor de las respuestas del alumno.
+    function pass(when,index=0,intro=0) {
+      const lead=Math.min(.06,when-ctx.currentTime);
+      const duration=(r.path.length-index)*step+intro;
+      if(r.degrees) track(...audio.chordAt(r.backing,when,duration,.02,.37));
+      r.path.slice(index).forEach((p,i)=>{
+        const delay=step*i+intro;
+        track(audio.noteAt(p.midi,when+delay,.34,.75));
+        schedule(()=>{ audition=index+i; update(); },(delay+lead)*1000);
+      });
+      schedule(()=>{
+        if(looping) pass(Math.max(when+duration,ctx.currentTime+.01));
+        else schedule(()=>looping ? pass(ctx.currentTime+.06) : stop(),500);
+      },(duration+lead-.06)*1000);
+    }
+    pass(ctx.currentTime+.06,start,r.degrees && !start ? .35 : 0);
   }
+
+  // Una escucha aislada señala la posición sin enviar una respuesta a la ronda.
+  function preview(i) {
+    stop();
+    audition=i;
+    track(audio.noteAt(current().path[i].midi,audio.getCtx().currentTime+.01,.4,.8));
+    update();
+    schedule(stop,1200);
+  }
+
   function update() {
-    const r=current(), target=r.path[cursor];
+    const r=current(), sample=r.path[audition];
+    const target=free || sample ? null : r.path[cursor];
+    const miss=picked && !done && !free ? picked : null;
+    const active=sample || (!miss && picked);
     const touched=new Set(r.path.slice(0,cursor));
     r.points.forEach((p,i)=>{
       const b=board[i];
       b.classList.toggle('is-guided',p===target && guided);
-      b.classList.toggle('is-hit',touched.has(p));
-      b.querySelector('span').textContent=labels==='degrees'?pretty(p.fromBase || p.iv):labels==='hidden' && !done && !touched.has(p)?'·':p.name;
+      b.classList.toggle('is-hit',!free && touched.has(p));
+      b.classList.toggle('is-miss',p===miss);
+      b.classList.toggle('is-sounding',p===active);
+      const hidden=labels==='hidden' && !done && !touched.has(p) && p!==active;
+      b.querySelector('span').textContent=labels==='degrees'?pretty(p.fromBase || p.iv):hidden?'·':p.name;
     });
     spatial?.set({
       points:r.points.map((p,i)=>({s:p.s, f:p.f, name:p.name, label:board[i].querySelector('span').textContent, role:dot(p)||'normal'})),
       guide:guided && target?[r.points.indexOf(target)]:[],
-      hit:[...touched].map(p=>r.points.indexOf(p)), miss:[],
-      active:r.points.flatMap((_,i)=>board[i].classList.contains('is-sounding')?[i]:[])
+      hit:free?[]:[...touched].map(p=>r.points.indexOf(p)),
+      miss:miss?[r.points.indexOf(miss)]:[],
+      active:active?[r.points.indexOf(active)]:[]
     });
     trace.forEach((line,i)=>{
-      line.classList.toggle('is-hit',i<cursor-1);
-      line.classList.toggle('is-guided',guided && i===cursor-1);
+      line.classList.toggle('is-hit',!free && !sample && i<cursor-1);
+      line.classList.toggle('is-guided',!!target && guided && i===cursor-1);
+      line.classList.toggle('is-sounding',playing && i<audition);
     });
     sequence.forEach((b,i)=>{
       b.classList.toggle('is-hit',i<cursor);
-      b.classList.toggle('is-goal',i===cursor);
+      b.classList.toggle('is-goal',!!target && i===cursor);
+      b.classList.toggle('is-sounding',i===audition);
+      b.setAttribute('aria-current',target && i===cursor?'step':'false');
     });
-    help.setAttribute('aria-pressed',String(guided));
-    help.hidden=done;
-    next.hidden=!done;
-    replay.hidden=cursor===0;
-    get('.wk-meter').textContent=done?'Ronda completa':`${cursor} de ${r.path.length} notas`;
-    get('.wk-meter').classList.toggle('is-done',done);
+    help.setAttribute('aria-pressed',String(guided && !free && !done));
+    help.disabled=free || done;
+    practice.setAttribute('aria-pressed',String(free));
+    practice.textContent=free?'Retomar':'Ensayo libre';
+    practice.title=free?'Volver al mismo paso de la ronda':'Tocar sin avanzar en la ronda';
+    next.hidden=!done || free;
+    replay.disabled=free || (!cursor && !miss);
+    // Evitar una cola de avisos de voz en cada vuelta automática.
+    get('.wk-status').setAttribute('aria-live',playing?'off':'polite');
+    const count=`${cursor} de ${r.path.length} notas`;
+    const meter=get('.wk-meter');
+    meter.textContent=sample?`Escuchando · ${audition+1} de ${r.path.length}`
+      : free?'Ensayo libre · '+count : done?'Ronda completa':count;
+    meter.classList.toggle('is-done',done && !free && !sample);
     root.querySelectorAll('[data-label]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.label===labels)));
-    const msg=done ? r.why : 'Tocá '+target.name+' en la cuerda '+target.s+(guided?', traste '+target.f:'')+'.';
-    status.textContent=msg;
-    status.classList.toggle('is-done',done);
-    status.classList.remove('is-error');
+    let message;
+    if(active) message=describe(active);
+    else if(free) message='Tocá cualquier nota del diapasón.';
+    else if(done) message=r.why;
+    else if(miss) {
+      const direction=miss.midi===target.midi?'':miss.midi<target.midi?', más agudo':', más grave';
+      message=`Sonó ${miss.name}. Buscá ${target.name} en la cuerda ${target.s}${direction}.`;
+    } else message='Tocá '+target.name+' en la '+(guided?position(target):'cuerda '+target.s)+'.';
+    status.textContent=message;
+    status.classList.toggle('is-done',done && !free && !active);
+    status.classList.toggle('is-error',!!miss);
   }
+
   function select(i) {
-    if(playing) stop();
-    const r=current(), p=r.points[i], target=r.path[cursor];
+    if(playing || audition!==-1) stop();
+    const r=current(), p=r.points[i];
     audio.pluck(p.midi);
-    root.querySelectorAll('.is-miss').forEach(x=>x.classList.remove('is-miss'));
-    if(done) {
-      spatial?.set({active:[i],miss:[]});
-      status.textContent=p.name+' · '+position(p)+' · grado '+pretty(p.fromBase || p.iv);
+    if(free || done || p!==r.path[cursor]) {
+      picked=p;
+      update();
       return;
     }
-    if(p!==target) {
-      board[i].classList.add('is-miss');
-      spatial?.set({miss:[i],active:[]});
-      status.textContent='Sonó '+p.name+'. Buscá '+target.name+' en la cuerda '+target.s+', '+(p.midi<target.midi?'más agudo.':'más grave.');
-      status.classList.add('is-error');
-      return;
-    }
+    picked=null;
     cursor++;
     done=cursor===r.path.length;
     update();
@@ -344,37 +393,49 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
       onComplete?.();
     }
   }
+
   function show() {
-    stop();
     spatial?.destroy(); spatial=null;
     const r=current();
-    cursor=0; done=false; guided=number===0; labels=number===2?'hidden':'notes';
-    const steps=r.path.map((p,i)=>`<li><b>${p.name}</b>${r.degrees?`<small>${pretty(r.degrees[i])}</small>`:''}</li>`).join('');
+    cursor=0; done=false; free=false; looping=false; guided=number===0; labels=number===2?'hidden':'notes';
+    const steps=r.path.map((p,i)=>{
+      const label=esc(`Escuchar paso ${i+1}, ${describe(p)}`);
+      return `<li><button type="button" data-step="${i}" aria-label="${label}" title="${label}"><b>${p.name}</b>${r.degrees?`<small>${pretty(r.degrees[i])}</small>`:''}</button></li>`;
+    }).join('');
     const last=number===rounds.length-1;
     el.innerHTML=`<div class="wk">
       <div class="wk-head"><h3>${esc(r.title)}</h3><span>Ronda ${number+1} de ${rounds.length}</span></div>
       <p class="wk-goal">${r.goal}</p>
       <div class="wk-bar">
-        <button type="button" data-act="listen" aria-pressed="false">${ICON.play}Escuchar</button>
-        <button type="button" data-act="base" aria-label="Escuchar el acorde de ${r.base}">${ICON.sound}Acorde ${r.base}</button>
-        <button type="button" data-act="hint">${hint}Guía</button>
-        ${neckButton}
+        <div class="wk-audio" role="group" aria-label="Reproducción">
+          <button type="button" data-act="listen" aria-pressed="false">${ICON.play}Escuchar</button>
+          <button type="button" data-act="loop" aria-pressed="false" title="Repetir la secuencia hasta parar"><span aria-hidden="true">∞</span> Bucle</button>
+          <select data-speed aria-label="Velocidad de reproducción" title="Velocidad de reproducción">
+            ${speeds.map(v=>`<option value="${v}"${v===speed?' selected':''}>${String(v).replace('.',',')}×</option>`).join('')}
+          </select>
+          <button type="button" data-act="base" aria-label="Escuchar el acorde de ${r.base}">${ICON.sound}<span>Acorde</span> ${r.base}</button>
+        </div>
+        <div class="wk-options" role="group" aria-label="Opciones de práctica">
+          <button type="button" data-act="free" aria-pressed="false">Ensayo libre</button>
+          <button type="button" data-act="hint" title="Señalar la próxima nota">${hint}Guía</button>
+          ${neckButton}
+        </div>
       </div>
-      <ol class="wk-path" aria-label="Secuencia de notas">${steps}</ol>
+      <ol class="wk-path" data-length="${r.path.length}" aria-label="Escuchá cada paso de la secuencia">${steps}</ol>
       ${r.degrees?`<p class="wk-extra">Los grados se miden desde ${r.base}.</p>`:''}
+      <div class="wk-response">
+        <div class="wk-status" role="status" aria-live="polite" aria-atomic="true"><b class="wk-meter"></b><span class="wk-feedback"></span></div>
+        <div class="wk-buttons">
+          <button type="button" data-act="reset" title="Reiniciar ronda" aria-label="Reiniciar ronda">${repeatIcon}<span>Reiniciar</span></button>
+          <button type="button" data-act="next">${last?'Otra variante':'Siguiente ronda'}${ICON.next}</button>
+        </div>
+      </div>
       ${neck(r)}
       <div class="wk-key">
         <span><i></i>${r.degrees?'Raíz del arpegio':'Tónica'}</span>
         ${r.points.some(p=>p.color)?`<span><i></i>${r.degrees?'Extensión':'Nota característica'}</span>`:''}
         <div role="group" aria-label="Etiquetas del diapasón">
           <button type="button" data-label="notes">Notas</button><button type="button" data-label="degrees">Grados</button><button type="button" data-label="hidden">Ocultar</button>
-        </div>
-      </div>
-      <div class="wk-response">
-        <div role="status" aria-live="polite"><b class="wk-meter"></b><span class="wk-feedback"></span></div>
-        <div class="wk-buttons">
-          <button type="button" data-act="reset" title="Repetir ronda" aria-label="Repetir ronda">${ICON.undo}</button>
-          <button type="button" data-act="next">${last?'Otra variante':'Siguiente ronda'}${ICON.next}</button>
         </div>
       </div>
     </div>`;
@@ -387,20 +448,39 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
     replay=get('[data-act="reset"]');
     next=get('[data-act="next"]');
     help=get('[data-act="hint"]');
+    practice=get('[data-act="free"]');
+    get('[data-speed]').onchange=e=>{
+      speed=Number(e.target.value);
+      store.set('taller.speed',speed);
+      if(playing) sound(Math.max(audition,0));
+    };
     spatial=attachNeck({button:get('[data-neck3d]'),flat:get('.wk-neck'),scope:'guided',points:r.points,onPick:select});
     update();
   }
+
   function handle(e) {
     const b=e.target.closest('button');
-    if(!b || !root.contains(b)) return;
+    if(!b || !root.contains(b) || b.disabled) return;
+    if(b.dataset.neck3d!=null) return stop();
     if(b.dataset.point!=null) return select(Number(b.dataset.point));
+    if(b.dataset.step!=null) return preview(Number(b.dataset.step));
     if(b.dataset.label) { labels=b.dataset.label; update(); return; }
     switch(b.dataset.act) {
-      case 'listen': sound(); break;
-      case 'base': stop(); sources.push(...audio.playChord(current().backing)); break;
-      case 'hint': guided=!guided; update(); break;
-      case 'reset': show(); transport.focus({preventScroll:true}); break;
+      case 'listen': playing?stop():sound(); break;
+      case 'loop':
+        looping=!looping;
+        b.setAttribute('aria-pressed',String(looping));
+        if(!looping && playing) stop();
+        break;
+      case 'base': stop(); track(...audio.playChord(current().backing)); break;
+      case 'hint': stop(); guided=!guided; update(); break;
+      case 'free': stop(); free=!free; update(); break;
+      case 'reset':
+        stop(); cursor=0; done=false; update();
+        transport.focus({preventScroll:true});
+        break;
       case 'next':
+        stop();
         number++;
         if(number===rounds.length) { rounds=fretboardRounds(chapterId,sectionIndex,++variation); number=0; }
         show();
@@ -411,7 +491,17 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
   }
   show();
   el.addEventListener('click',handle);
-  const dispose = ()=>{ stop(); spatial?.destroy(); el.removeEventListener('click',handle); root.remove(); };
+  const onVisibility=()=>{ if(document.hidden) stop(); };
+  globalThis.document?.addEventListener('visibilitychange',onVisibility);
+  globalThis.window?.addEventListener('pagehide',stop);
+  const dispose = ()=>{
+    stop();
+    spatial?.destroy();
+    el.removeEventListener('click',handle);
+    globalThis.document?.removeEventListener('visibilitychange',onVisibility);
+    globalThis.window?.removeEventListener('pagehide',stop);
+    root.remove();
+  };
   dispose.pause = stop;
   return dispose;
 }

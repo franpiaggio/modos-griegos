@@ -1,7 +1,7 @@
 // Exploración libre. Cada intersección suena, aunque esté fuera de la escala.
 import { ICON, prefs } from './ui.js';
 import { midiOf, pcOf, noteName, notePc, PREF, ROOT_PCS, scaleById, bestRoot, transpose } from './theory.js';
-import { pluck } from './audio.js';
+import { getCtx, noteAt } from './audio.js';
 import { createScene } from './mastil.js';
 
 const scales = ['penta-menor', 'penta-mayor', 'blues', 'blues-mayor', 'jonico', 'eolico'];
@@ -34,11 +34,16 @@ function windowPoints(start, scale, tonic, degrees) {
 }
 
 let closePrevious;
-export function openExplorer() {
+export function openExplorer({tonic=9, scale='penta-menor', start=5}={}) {
   closePrevious?.();
+  tonic = ROOT_PCS.includes(Number(tonic)) ? Number(tonic) : 9;
+  start = Number.isFinite(Number(start)) ? Math.min(maxStart, Math.max(0, Math.round(Number(start)))) : 5;
+  const initial = scaleById(scale)?.id || (scale === 'libre' ? 'libre' : 'penta-menor');
+  const choices = initial === 'libre' || scales.includes(initial) ? scales : [...scales, initial];
   const dialog = document.createElement('dialog');
   dialog.setAttribute('id', 'neckExplorer');
   dialog.setAttribute('aria-labelledby', 'exploreTitle');
+  dialog.setAttribute('aria-description', 'Flechas para tocar. Teclas del 1 al 6 para cambiar de cuerda. Avance y retroceso de página para mover la posición.');
   dialog.innerHTML = `<div class="ex-shell">
     <header class="ex-title">
       <h2 id="exploreTitle">Diapasón 3D</h2>
@@ -48,7 +53,7 @@ export function openExplorer() {
     <div class="ex-tools">
       <div class="ex-picks">
         <label class="ex-scale"><select aria-label="Escala">
-          ${scales.map(id => {
+          ${choices.map(id => {
             const sc = scaleById(id);
             return `<option value="${id}">${sc.alias && sc.fam === 'mayor' ? sc.alias : sc.name}</option>`;
           }).join('')}
@@ -72,7 +77,9 @@ export function openExplorer() {
   const field = get('output'), root = get('.ex-tonic select'), mode = get('.ex-scale select');
   const [notes, degrees] = dialog.querySelectorAll('.ex-labels button');
   const [prev, next] = dialog.querySelectorAll('.ex-range button');
-  let start = 5, tonic = 9, asDegrees = false, selected = -1;
+  let asDegrees = false, selected = -1, lastTime = 0;
+  const hint = 'Tocá o deslizá. Girá desde el fondo.';
+  const voices = new Map();
   let scene, points, closed = false;
 
   function redraw() {
@@ -85,7 +92,7 @@ export function openExplorer() {
     next.disabled = start === maxStart;
     get('.ex-range span').textContent = 'Trastes ' + start + '–' + (start + width - 1);
     points = windowPoints(start, scale, tonic, showDegrees);
-    if (selected < 0) field.textContent = 'Tocá una nota';
+    if (selected < 0) field.textContent = hint;
     scene?.set({ points, active: selected < 0 ? [] : [selected] });
   }
   function chooseScale() {
@@ -107,7 +114,12 @@ export function openExplorer() {
   function play(i) {
     const p = points[i];
     if (!p || closed) return;
-    pluck(midiOf(p.s, p.f));
+    // Un barrido rápido puede cruzar varias cuerdas en un solo evento.
+    // Separar los ataques y apagar la nota anterior de la misma cuerda.
+    const now = getCtx().currentTime;
+    lastTime = Math.max(now + .006, Math.min(lastTime + .014, now + .08));
+    voices.get(p.s)?.stop(lastTime + .012);
+    voices.set(p.s, noteAt(midiOf(p.s, p.f), lastTime, 1.1, .77));
     selected = i;
     field.textContent = p.name + ' · ' + p.s + '.ª cuerda · ' + (p.f ? 'traste ' + p.f : 'al aire');
     scene.set({ points, active: [i] });
@@ -115,6 +127,8 @@ export function openExplorer() {
   function close() {
     if (closed) return;
     closed = true;
+    for (const voice of voices.values()) voice.stop();
+    voices.clear();
     scene?.destroy();
     if (dialog.open) dialog.close();
     dialog.remove();
@@ -131,24 +145,36 @@ export function openExplorer() {
   dialog.addEventListener('close', close);
   dialog.addEventListener('cancel', e => { e.preventDefault(); close(); });
   let outside = false;
-  dialog.onpointerdown = e => { outside = e.target === dialog; };
+  dialog.onpointerdown = e => {
+    outside = e.target === dialog;
+    if (selected < 0) field.textContent = hint;
+  };
   dialog.onclick = e => { if (outside && e.target === dialog) close(); };
   dialog.onkeydown = e => {
     e.stopPropagation();
+    if (selected < 0 && e.key === 'Tab') field.textContent = 'Flechas para tocar · 1 a 6 para las cuerdas';
     if (e.defaultPrevented || e.target.closest('select') || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (/^[1-6]$/.test(e.key)) {
+      e.preventDefault();
+      const fret = points[selected]?.f ?? start;
+      const i = points.findIndex(p => p.s === Number(e.key) && p.f === fret);
+      get('[data-spot="' + i + '"]')?.focus({preventScroll:true});
+      play(i);
+      return;
+    }
     if (e.key !== 'PageUp' && e.key !== 'PageDown') return;
     e.preventDefault();
     move(start + (e.key === 'PageUp' ? -width : width));
   };
 
-  mode.value = 'penta-menor';
+  mode.value = initial;
   chooseScale();
   document.body.append(dialog);
   dialog.showModal();
   closePrevious = close;
   try {
     scene = createScene({
-      host: get('.ex-board'), points, compact: false, onPick: play,
+      host: get('.ex-board'), points, compact: false, glide: true, onPick: play,
       onFret: f => move(f - Math.floor(width / 2)),
     });
     scene.refresh();

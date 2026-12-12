@@ -6,6 +6,14 @@ El recorrido sigue el programa de Sebastián «Teté» Gallardo. Las 37 leccione
 
 La práctica sobre el diapasón compara la cuerda y el traste. En las tablaturas y la improvisación, quien toca la guitarra confirma si pudo seguir el ejercicio. La aplicación no usa el micrófono. Completar prácticas y aprobar un pilar se registran por separado. Los desafíos se aprueban con 80 %. El pilar de técnica y el proyecto final se completan con sus tareas.
 
+## Controles de práctica
+
+- Activá **∞ Bucle** y dale a **Escuchar** para repetir el ejercicio. También podés activarlo mientras suena. Usá **Parar** o **Pausar** para silenciarlo en el momento.
+- En **Tablaturas**, seleccioná **A–B** y tocá la primera y la última nota del tramo. Podés cambiar el tempo durante la reproducción.
+- **Ampliar** (tecla F) oculta el índice. Esc regresa a la vista completa. **Ensayo libre** te deja explorar sin avanzar en la ronda.
+- **Buscar** (⌘ K o Ctrl K) filtra lecciones, tablaturas, ejercicios y contenidos de la biblioteca.
+- [Probar sin guardar](https://franpiaggio.github.io/modos-griegos/v9/?prueba=1#/capitulos) abre el programa con un progreso temporal en memoria. Al salir o recargar, se descartan los cambios de esa sesión.
+
 ## Diapasón y apariencia
 
 Desde la portada, **Diapasón 3D** abre un instrumento de seis cuerdas y 24 trastes. Para cambiar de zona, tocá el mapa inferior o usá los controles del rango. Arrastrá el instrumento para girarlo. El botón **3D** de las prácticas de diapasón, la Biblioteca y las tablaturas mantiene las notas del gráfico plano. La vista sigue la reproducción y se puede invertir para zurdos.

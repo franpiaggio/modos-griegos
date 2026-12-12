@@ -2,7 +2,7 @@
 // (Teoría) y una sesión de preguntas con corrección (Práctica).
 import { esc, onPrefs, store, ICON } from './ui.js';
 import { icon } from './icons.js';
-import { Session, settingsHtml, bindSettings, stats } from './teoria-engine.js';
+import { Session, settingsHtml, bindSettings, stats, pendingReview } from './teoria-engine.js';
 import { EXERCISES } from './teoria-gen.js';
 import { CHAPTERS } from './logros.js';
 import { pilarById } from './pilares.js';
@@ -12,12 +12,15 @@ import { stopHoja } from './hoja.js';
 let root = null;
 let session = null;
 let current = '';
-let paused = null;
+// La prueba corta y la sesión normal se pueden alternar sin perder la pregunta.
+const paused = new Map();
+let lastMode = 'practica';
 let filter = 'all';
 
 const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>';
 const BOOK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M8 7h8M8 10.5h6"/></svg>';
 const PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.5-1L19 8.5 15.5 5 5 15.5zM13.5 7l3.5 3.5"/></svg>';
+const QUICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 4 14h7l-.5 8L20 10h-7z"/></svg>';
 
 // Secciones de los pilares que explican cada tema: [[pilar, [índices de sección]]]
 const LESSON_SECS = {
@@ -38,20 +41,26 @@ export function mount(el) {
   window.addEventListener('keydown', onKey);
   onPrefs(() => { if (document.body.dataset.sec !== 'teoria') return; if (session) session.render(); else route(current); });
 }
-export function leave() { session = paused = null; stopHoja(); stopBase(); }
+export function leave() { session?.stopAudio(); session = null; paused.clear(); stopHoja(); stopBase(); }
 
 export function route(sub) {
   stopHoja();
   stopBase();
-  const [id, mode = ''] = (sub || '').split('/');
+  const [id, mode = '', action] = (sub || '').split('/');
   // Conservar la pregunta y su respuesta al consultar la teoría del mismo tema.
-  if (session) paused = session;
-  if (paused?.id !== id) paused = null;
+  if (session) {
+    session.stopAudio();
+    paused.set(lastMode, session);
+  }
+  if (id !== current.split('/')[0]) {
+    paused.clear();
+    lastMode = 'practica';
+  }
   session = null;
   if (sub !== current) window.scrollTo(0, 0);
   current = sub || '';
   if (!Object.hasOwn(EXERCISES, id)) return renderHome();
-  if (mode === 'practica') return renderExercise(id);
+  if (mode === 'practica' || mode === 'rapida') return renderExercise(id, mode, action);
   return renderLesson(id);
 }
 
@@ -64,21 +73,24 @@ function topicRow(id) {
   const e = EXERCISES[id];
   const s = stats(id);
   const href = '#/teoria/' + id;
+  const review = filter === 'review' ? pendingReview(id) : null;
+  const errors = review?.mistakes.length;
   return `<li class="topic-row">
     <a class="topic-link" href="${href}" title="Leer teoría">
       <span class="topic-symbol">${icon(ICONS[id])}</span>
-      <span class="topic-copy"><strong>${esc(e.title)}</strong><span>${esc(e.desc)}</span></span>
+      <span class="topic-copy"><strong>${esc(e.title)} ${s ? `<small class="topic-score" title="Última sesión ${s.last}%">Mejor ${s.best}%</small>` : ''}</strong><span>${esc(e.desc)}</span></span>
+      <span class="topic-read">${BOOK}Leer</span>
     </a>
-    ${s ? `<span class="topic-score" title="Última sesión ${s.last}%">Mejor <b>${s.best}%</b></span>` : ''}
     <div class="topic-actions">
-      <a class="topic-read" href="${href}" aria-label="Leer ${esc(e.title)}">${BOOK}Leer</a>
-      <a class="topic-play" href="${href}/practica" aria-label="Practicar ${esc(e.title)}">Practicar ${ICON.next}</a>
+      <a class="topic-quick" href="${href}/rapida" aria-label="Prueba rápida de 3 preguntas sobre ${esc(e.title)}" title="Prueba rápida de 3 preguntas">${QUICK}3 rápidas</a>
+      ${errors ? `<a class="topic-play" href="${href}/${review.size === 3 ? 'rapida' : 'practica'}/repaso" aria-label="Repasar ${errors} ${errors === 1 ? 'error' : 'errores'} de ${esc(e.title)}">${ICON.undo} Repasar ${errors}</a>`
+        : `<a class="topic-play" href="${href}/practica" aria-label="Practicar ${esc(e.title)}">Practicar ${ICON.next}</a>`}
     </div>
   </li>`;
 }
 function renderHome() {
   const practiced = topics.filter(stats);
-  const pending = topics.filter((id) => stats(id)?.last < 100);
+  const pending = topics.filter((id) => pendingReview(id)?.mistakes.length ?? (stats(id)?.last < 100));
   if (filter === 'review' && !pending.length) filter = 'all';
   const items = [{ id: 'all', name: 'Todos los temas', list: topics, symbol: icon('teoria') },
     ...groups.map((c) => ({ id: c.id, name: c.short, list: c.lessons, symbol: c.n, pilar: c })),
@@ -86,7 +98,7 @@ function renderHome() {
   root.innerHTML = `<div class="t-wrap theory-index">
     <header class="study-header"><h1>Teoría y práctica</h1>
       <div class="study-score"><span>${practiced.length} de ${topics.length} temas practicados</span>
-        <div class="study-bars" aria-hidden="true">${topics.map((_, i) => `<i class="${i < practiced.length ? 'filled' : ''}"></i>`).join('')}</div>
+        <div class="study-bars" aria-hidden="true">${topics.map((id) => `<i class="${practiced.includes(id) ? 'filled' : ''}" title="${esc(EXERCISES[id].title)}"></i>`).join('')}</div>
       </div>
     </header>
     <div class="study-grid">
@@ -116,7 +128,7 @@ function renderHome() {
 
 // ---------------------------------------------------------------- tema
 function modeTabs(id, active) {
-  const tabs = [['', 'Teoría', BOOK, 'El texto del programa'], ['practica', !active && paused && !paused.done ? 'Retomar práctica' : 'Práctica', PENCIL, 'Preguntas con corrección']];
+  const tabs = [['', 'Teoría', BOOK, 'El texto del programa'], ['rapida', '3 rápidas', QUICK, 'Prueba rápida de 3 preguntas'], ['practica', 'Práctica', PENCIL, 'Preguntas con corrección']];
   return `<nav class="mode-tabs" aria-label="Teoría o práctica">${tabs.map(([m, t, ic, d]) => `<a href="#/teoria/${id}${m ? '/' + m : ''}" class="${m === active ? 'on' : ''}" ${m === active ? 'aria-current="page"' : ''} title="${d}">${ic}<span>${t}</span></a>`).join('')}</nav>`;
 }
 function head(title, practice = false) {
@@ -128,6 +140,7 @@ function head(title, practice = false) {
 }
 function renderLesson(id) {
   const ex = EXERCISES[id];
+  const resume = paused.get(lastMode);
   const sections = LESSON_SECS[id].flatMap(([pid, idx]) => {
     const pl = pilarById(pid);
     return idx.map((i) => `Pilar ${pl.n} · ${pl.secs[i].title}`);
@@ -141,7 +154,8 @@ function renderLesson(id) {
     ${sections.length > 1 ? `<select class="study-jump" aria-label="Ir a una sección"><option value="">Ir a una sección (${sections.length})</option>
       ${sections.map((s, i) => `<option value="${i}">${esc(s)}</option>`).join('')}</select>` : ''}
     ${parts}
-    <div class="lesson-cta"><span>${esc(ex.title)}</span><a class="primary" href="#/teoria/${id}/practica">${paused && !paused.done ? 'Retomar la práctica' : 'Ir a la práctica'} ${ICON.next}</a></div></div>`;
+    <div class="lesson-cta"><span>${esc(ex.title)}</span>${resume ? `<a class="primary" href="#/teoria/${id}/${lastMode}">${resume.done ? 'Ver resultado' : `Retomar · ${resume.i + 1} de ${resume.count}`} ${ICON.next}</a>` :
+      `<a class="topic-quick" href="#/teoria/${id}/rapida">${QUICK}3 rápidas</a><a class="primary" href="#/teoria/${id}/practica">Practicar ${ICON.next}</a>`}</div></div>`;
   const jump = root.querySelector('.study-jump');
   if (jump) jump.onchange = () => {
     if (jump.value === '') return;
@@ -154,9 +168,9 @@ function renderLesson(id) {
 }
 
 // ---------------------------------------------------------------- práctica
-function cfgOf(id) {
+function cfgOf(id, quick) {
   const ex = EXERCISES[id];
-  const saved = store.get(`teoria.cfg.${id}`, {});
+  const saved = store.get(`teoria.cfg.${id}${quick ? '.rapida' : ''}`, {});
   const cfg = { ...ex.defaults, count: 10 };
   Object.keys(saved).forEach((k) => {
     const g = ex.settings.find((x) => x.key === k);
@@ -167,30 +181,34 @@ function cfgOf(id) {
       else if (!g.multi && valid.includes(saved[k])) cfg[k] = saved[k];
     }
   });
+  if (quick) cfg.count = 3;
   return cfg;
 }
 const COUNT_GROUP = { key: 'count', label: 'Preguntas por sesión', options: [[10, '10'], [20, '20']] };
-function renderExercise(id) {
+function renderExercise(id, mode, action) {
+  lastMode = mode;
+  const quick = mode === 'rapida';
   const ex = EXERCISES[id];
-  const groups = [...ex.settings, COUNT_GROUP];
-  root.innerHTML = `<div class="t-wrap narrow">${head(ex.title, true)}${modeTabs(id, 'practica')}<div class="cfg-panel" id="quizConfig" hidden></div><div class="q-area"></div></div>`;
+  const groups = quick ? ex.settings : [COUNT_GROUP, ...ex.settings];
+  root.innerHTML = `<div class="t-wrap narrow">${head(ex.title, true)}${modeTabs(id, mode)}<div class="cfg-panel" id="quizConfig" hidden></div><div class="q-area"></div></div>`;
   const panel = root.querySelector('.cfg-panel');
   const qa = root.querySelector('.q-area');
   const btn = root.querySelector('[data-cfg]');
-  const start = (cfg) => {
+  const start = (cfg, review) => {
     stopBase();
-    session = new Session(qa, { id, title: ex.title, gen: ex.make(cfg), count: cfg.count, onExit: () => { location.hash = '#/teoria'; } });
+    session = new Session(qa, { id, title: ex.title, gen: ex.make(cfg), count: cfg.count, review, onExit: () => { location.hash = '#/teoria'; } });
   };
   function togglePanel(show) {
     panel.hidden = !show;
     qa.hidden = show;
     btn.setAttribute('aria-expanded', show);
     if (!show) return btn.focus({ preventScroll: true });
-    stopBase();
-    const draft = cfgOf(id);
+    session.stopAudio();
+    const draft = cfgOf(id, quick);
     // No afectar la sesión en curso hasta confirmar los cambios.
     panel.innerHTML = `${settingsHtml(groups, draft)}
-      <div class="cfg-act"><button class="plain" data-cancel>Cancelar</button><button class="primary" data-apply>Reiniciar sesión</button></div>`;
+      <div class="cfg-act"><button class="plain" data-cancel>Cancelar</button><button class="primary" data-apply>Reiniciar ${quick ? 'prueba' : 'sesión'}</button></div>`;
+    panel.querySelector('[data-key] button.on')?.focus({ preventScroll: true });
     bindSettings(panel, groups, draft, () => {
       panel.querySelectorAll('[data-key]').forEach((box) => {
         const value = draft[box.dataset.key];
@@ -203,18 +221,20 @@ function renderExercise(id) {
     });
     panel.querySelector('[data-cancel]').onclick = () => togglePanel(false);
     panel.querySelector('[data-apply]').onclick = () => {
-      store.set(`teoria.cfg.${id}`, draft);
+      store.set(`teoria.cfg.${id}${quick ? '.rapida' : ''}`, draft);
       togglePanel(false);
       start(draft);
     };
   }
   btn.onclick = () => togglePanel(panel.hidden);
-  if (paused) {
-    session = paused;
-    paused = null;
+  if (paused.has(mode)) {
+    session = paused.get(mode);
+    paused.delete(mode);
     session.el = qa;
     session.render();
-  } else start(cfgOf(id));
+  } else {
+    start(cfgOf(id, quick), action === 'repaso' ? pendingReview(id) : undefined);
+  }
 }
 
 // ---------------------------------------------------------------- teclado
@@ -228,7 +248,7 @@ function onKey(e) {
     if (e.key === 'Escape') root.querySelector('[data-cfg]').click();
     return;
   }
-  if (e.key === 'Enter' && e.target.closest?.('button, a') && !e.target.matches('[data-next], [data-again]')) return;
+  if (e.key === 'Enter' && e.target.closest?.('button, a') && !e.target.matches('[data-next], [data-again], [data-review], [data-check]')) return;
   session.key(e);
 }
 export const _session = () => session;

@@ -22,7 +22,9 @@ export const findMat = (ref) => materialById(ref) || MATERIAL.find((m) => stem(m
 
 const SUBS = [[1, 'Negras', '♩'], [2, 'Corcheas', '♫'], [3, 'Tresillos', '3'], [4, 'Semicorcheas', '♬']];
 const POS_NAME = { penta: 'Pentatónica', blues: 'Escala de blues', mixo: 'Pentatónica mixolidia', mayor: 'Escala mayor', armonica: 'Menor armónica' };
-const ON = '#CE3468';
+const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
+const BACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M19 5 9 12l10 7z"/></svg>';
+const LOOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 2 4 4-4 4M4 12v-2a4 4 0 0 1 4-4h12M8 22l-4-4 4-4m12-2v2a4 4 0 0 1-4 4H4"/></svg>';
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // de dónde se llegó a la pantalla de una hoja (para volver al mismo lugar)
@@ -122,31 +124,38 @@ function originals(m, h) {
 }
 
 function tabRow(r, k, title) {
-  let svg = tabSvg(r.ev, { title });
+  let svg = tabSvg(r.ev, { title: esc(title) });
   const [, w, hh] = svg.match(/viewBox="0 0 (\d+) (\d+)"/).map(Number);
   // sin indicaciones arriba ni subdivisiones abajo: se recorta el aire que tabSvg les reserva
   // (sin nada arriba de la 1ra cuerda se recorta más, así el título del renglón queda pegado a la tablatura)
   const cut = svg.includes('tb-ann') ? 0 : svg.includes('tb-mark') || svg.includes('tb-bend') ? 18 : 32;
   svg = svg.replace(`viewBox="0 0 ${w} ${hh}"`, `viewBox="0 ${cut} ${w} ${hh - cut - 14}"`).replace(`height="${hh}"`, `height="${hh - cut - 14}"`);
+  // La columna entera se puede tocar, incluso si la nota es un acorde.
+  const columns = new Map();
+  for (const [, x, i] of svg.matchAll(/<text x="(\d+)" [^>]*class="tb-n" data-i="(\d+)"/g)) {
+    columns.set(i, `<rect x="${x - 14}" y="36" width="28" height="82" rx="3" class="hj-hit" data-i="${i}"/>`);
+  }
+  svg = svg.replace('<line ', () => [...columns.values()].join('') + '<line ');
   return `<section class="hj-row" data-r="${k}">
     ${r.page ? `<p class="hj-page">Página ${r.page}</p>` : ''}${r.h ? `<h3>${esc(r.h)}</h3>` : ''}
     <div class="hj-tab" style="--w:${w}px">${svg}</div></section>`;
 }
-function playLabel(on) {
-  const t = document.createElement('template');
-  t.innerHTML = on ? `${ICON.stop}<span>Parar</span>` : `${ICON.play}<span>Escuchar</span>`;
-  return [...t.content.childNodes];
-}
-// Estado de reproducción en todos lados: el botón Escuchar, el play de la fila de la lista y el renglón en rojo
+// Un mismo control en la hoja y en la fila de la lista.
 function syncPlay(box, on) {
   const btn = box.querySelector('[data-hj-play]');
-  if (btn) { btn.replaceChildren(...playLabel(on)); btn.setAttribute('aria-pressed', String(on)); }
+  if (!btn) return;
+  const name = on ? 'Pausar' : cur.resume ? 'Seguir' : 'Escuchar';
+  const glyph = on ? PAUSE : ICON.play;
+  btn.innerHTML = `${glyph}<span>${name}</span>`;
+  btn.setAttribute('aria-label', name);
+  btn.title = `${name} (espacio)`;
   box.classList.toggle('is-playing', on);
   const sp = box.closest('.sh-item')?.querySelector('.sh-play');
   if (sp) {
-    sp.innerHTML = on ? ICON.stop : ICON.play;
+    sp.innerHTML = glyph;
     sp.classList.toggle('on', on);
-    sp.setAttribute('aria-label', `${on ? 'Parar' : 'Escuchar'}: ${sp.dataset.t}`);
+    sp.title = name;
+    sp.setAttribute('aria-label', `${name}: ${sp.dataset.t}`);
   }
 }
 
@@ -157,21 +166,40 @@ function mount(box, m, { full = false } = {}) {
   const { rows, segs, ctx } = rowsOf(h, m);
   const c = cfg();
   const orig = originals(m, h);
+  const seq = rows.flatMap((row, r) => row.notes.map(n => {
+    n.r = r;
+    n.midis = n.e.notes.filter(x => x.f !== null).map(x => OPEN_MIDI[x.s] + (x.to ?? x.f));
+    return n;
+  }));
+  seq.forEach((n, index) => { n.index = index; });
   box.innerHTML = `${orig.length ? `<div class="hj-views" role="group" aria-label="Ver la hoja"><button data-hj-view="tab" aria-pressed="true">Tablatura que suena</button><button data-hj-view="orig" aria-pressed="false">Hoja original</button></div>` : ''}
     <!-- ajustes (se van al bajar) y, fijo arriba, lo que se usa mientras suena: escuchar, tempo y el mástil -->
     <div class="hj-setup">
-      <span class="hj-lbl">Subdivisión</span><div class="seg hj-subs" role="group" aria-label="Subdivisión">${SUBS.map(([v, t, g]) => `<button data-hj-sub="${v}" aria-pressed="${v === c.sub}" title="${t}"><b>${g}</b><span>${t}</span></button>`).join('')}</div>
+      <span class="hj-lbl">Subdivisión</span><div class="seg hj-subs" role="group" aria-label="Subdivisión">${SUBS.map(([v, t, g]) => `<button data-hj-sub="${v}" aria-pressed="${v === c.sub}" title="${t}" aria-label="${t}"><b aria-hidden="true">${g}</b><span>${t}</span></button>`).join('')}</div>
       <div class="hj-opts">
-        <label class="hj-loop"><input type="checkbox" data-hj-loop ${c.loop ? 'checked' : ''}> Repetir</label>
         <label class="hj-loop" title="El mástil y los controles quedan a la vista mientras bajás por la tablatura"><input type="checkbox" data-hj-pin ${c.pin ? 'checked' : ''}> Mástil fijo</label>
         <button class="hj-fold" data-hj-fold aria-expanded="${c.neck}">${FOLD}<span>${foldLabel(c.neck)}</span></button>
       </div>
     </div>
     <div class="hj-panel${c.pin ? '' : ' is-free'}${c.neck ? '' : ' no-neck'}">
       <div class="hj-ctl">
-        <button class="primary" data-hj-play aria-pressed="false">${ICON.play}<span>Escuchar</span></button>
-        <div class="hj-bpm" role="group" aria-label="Tempo"><button class="ib sm" data-hj-bpm="-5" aria-label="Más lento">−</button><output data-hj-bpmv>${c.bpm}</output><small>bpm</small><button class="ib sm" data-hj-bpm="5" aria-label="Más rápido">+</button></div>
+        <button class="primary" data-hj-play aria-label="Escuchar" title="Escuchar (espacio)">${ICON.play}<span>Escuchar</span></button>
+        <div class="hj-bpm" role="group" aria-label="Tempo">
+          <button class="ib sm" data-hj-bpm="-5" aria-label="Bajar 5 bpm">−</button>
+          <input data-hj-bpmv type="number" min="30" max="240" value="${c.bpm}" inputmode="numeric" aria-label="Tempo en pulsos por minuto">
+          <small>bpm</small>
+          <button class="ib sm" data-hj-bpm="5" aria-label="Subir 5 bpm">+</button>
+        </div>
+        <button class="hj-ab" data-hj-ab aria-label="Repetir un pasaje" title="Repetir un pasaje" aria-pressed="false">${LOOP}A–B</button>
         ${neckButton}
+      </div>
+      <div class="hj-track">
+        <button data-hj-home aria-label="Volver al inicio" title="Volver al inicio">${BACK}</button>
+        <span class="hj-count"></span>
+        <input data-hj-seek aria-label="Posición en la tablatura" title="Mové la barra para probar cada nota" type="range" min="1" max="${seq.length}" value="1">
+        <span class="hj-note"></span>
+        <span class="hj-tip" role="status" hidden></span>
+        <button class="hj-repeat" data-hj-loop aria-pressed="${c.loop}" title="Repetir la tablatura"><b aria-hidden="true">∞</b> Bucle</button>
       </div>
       <div class="hj-boards"><div class="hj-neck"></div></div>
     </div>
@@ -182,28 +210,69 @@ function mount(box, m, { full = false } = {}) {
     </div>
     ${orig.length ? `<div class="hj-pane hj-orig" data-pane="orig" hidden>${orig.map((src, i) => `<img src="${esc(src)}" alt="${esc(m.title)}${orig.length > 1 ? `, página ${i + 1}` : ''}" loading="lazy">`).join('')}
       <a class="hj-pdf" href="${esc(m.file)}" target="_blank" rel="noopener">${icon('pdf')}<span>Abrir el archivo original</span></a></div>` : ''}`;
-  cur = { box, m, h, rows, segs, ctx, timer: null, srcs: [], vis: [], r: 0, full };
-  box.querySelector('.hj-row')?.classList.add('cur');
+  const seek = box.querySelector('[data-hj-seek]');
+  const bpm = box.querySelector('[data-hj-bpmv]');
+  cur = {
+    box, m, h, rows, segs, ctx, seq, seek, timer: null, srcs: new Set(), vis: new Set(), r: 0, full,
+    index: 0, resume: 0, range: null, loop: c.loop, selecting: false, from: null, dragging: false,
+    count: box.querySelector('.hj-count'), note: box.querySelector('.hj-note'),
+    elements: [...box.querySelectorAll('.hj-row')],
+  };
+  // Las barras de compás no cuentan como eventos. Un acorde ocupa una sola posición.
+  cur.elements.forEach((el, r) => {
+    const byEvent = new Map(rows[r].notes.map(n => [n.i, n]));
+    el.querySelectorAll('.hj-hit, .tb-n').forEach(target => {
+      const n = byEvent.get(Number(target.dataset.i));
+      if (target.classList.contains('hj-hit')) n.column = target;
+      else (n.glyphs ||= []).push(target);
+    });
+  });
+  cur.elements[0]?.classList.add('cur');
   syncNeckVisibility();
   drawNeck(0, null);
+  updatePosition(0);
   box.onclick = onClick;
-  box.querySelector('[data-hj-loop]').onchange = (e) => save({ loop: e.target.checked });
+  bpm.onfocus = () => bpm.select();
+  bpm.onchange = () => setTempo(Number(bpm.value) || cfg().bpm);
+  bpm.onkeydown = e => {
+    if (e.key === 'Enter') bpm.blur();
+    if (e.key === 'Escape') { bpm.value = cfg().bpm; bpm.blur(); }
+  };
+  seek.oninput = () => {
+    cur.dragging ||= !!cur.timer;
+    preview(Number(seek.value) - 1);
+  };
+  seek.onchange = () => {
+    if (cur.dragging) start(cur.index);
+    cur.dragging = false;
+  };
   box.querySelector('[data-hj-pin]').onchange = (e) => { save({ pin: e.target.checked }); box.querySelector('.hj-panel').classList.toggle('is-free', !e.target.checked); };
 }
 
+function soundAt(midis, time, duration) {
+  const { srcs } = cur;
+  const sources = midis.length ? audio.chordAt(midis, time, duration, .012, midis.length > 1 ? .5 : .85) : [];
+  sources.forEach(src => {
+    srcs.add(src);
+    src.onended = () => srcs.delete(src);
+  });
+  return sources;
+}
 function pauseSheet() {
   if (!cur) return;
   clearInterval(cur.timer);
   cur.timer = null;
   cur.srcs.forEach((s) => { try { s.stop(); } catch {} });
-  cur.srcs = [];
+  cur.srcs.clear();
   cur.vis.forEach(clearTimeout);
-  cur.vis = [];
+  cur.vis.clear();
+  cur.cancelRepeat = null;
   syncPlay(cur.box, false);
 }
 function closeSheet() {
   if (!cur) return;
   pauseSheet();
+  cur.box.onclick = null;
   cur.neck?.destroy();
   cur = null;
 }
@@ -217,7 +286,7 @@ export function stopHoja() {
   queueMicrotask(() => {
     if (cur !== sheet) return;
     if (!document.body.contains(sheet.box) || sheet.box.closest('[hidden]')) closeSheet();
-    else drawNeck(sheet.r, null);
+    else if (!sheet.timer) drawNeck(sheet.r, null);
   });
 }
 
@@ -247,7 +316,7 @@ export function bindSheets(el) {
     const item = row.closest('.sh-item');
     const open = row.getAttribute('aria-expanded') === 'true';
     // el play de una hoja ya abierta solo arranca o para
-    if (play && open && cur?.box === item.querySelector('.sh-body')) { if (cur.timer) stopHoja(); else start(cur.r, null); return; }
+    if (play && open && cur?.box === item.querySelector('.sh-body')) { togglePlayback(); return; }
     closeSheet();
     el.querySelectorAll('.sh-row[aria-expanded="true"]').forEach((r) => {
       r.setAttribute('aria-expanded', 'false');
@@ -264,9 +333,9 @@ export function bindSheets(el) {
     row.querySelector('.sh-open-s').textContent = 'Cerrar';
     body.hidden = false;
     mount(body, findMat(item.dataset.mat));
-    if (play) start(0, null);
+    if (play) start(0);
     const top = item.getBoundingClientRect().top;
-    if (top < 70 || top > innerHeight * 0.6) item.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' });
+    if (top < 70 || top > window.innerHeight * 0.6) item.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' });
   });
 }
 
@@ -292,16 +361,28 @@ function syncNeckVisibility() {
   const hide = box.querySelector('.hj-panel').classList.contains('no-neck') || box.querySelector('[data-pane="tab"]').hidden;
   box.querySelector('.hj-boards').hidden = hide;
   box.querySelector('[data-neck3d]').hidden = hide;
+  box.querySelector('[data-hj-fold]').hidden = box.querySelector('[data-pane="tab"]').hidden;
   if (!hide) cur.neck?.refresh();
+}
+function describe(p) {
+  if (p.f == null) return 'Cuerda apagada';
+  const name = noteName(PREF[pcOf(p.s, p.f)], prefs.notation);
+  return `${name} · ${p.s}ª ${p.f === 0 ? 'al aire' : 'traste ' + p.f}`;
 }
 function pickOnNeck(i) {
   const p = cur?.points?.[i];
   if (!p) return;
-  pauseSheet();
-  audio.pluck(OPEN_MIDI[p.s] + p.f);
   const row = cur.rows[cur.r];
-  const match = row.notes.find(n => (row.pos || n.seg === cur.segment) && n.e.notes.some(x => x.s === p.s && x.f === p.f));
-  highlight(match ? cur.r : null, match?.i);
+  const matches = row.notes.filter(n => (row.pos || n.seg === cur.segment) && n.e.notes.some(x => x.s === p.s && x.f === p.f));
+  const match = matches.find(n => n.index >= cur.index) || matches[0];
+  if (match && cur.selecting) return selectEdge(match.index);
+  if (match && !inRange(match.index)) clearRange();
+  if (match) cur.resume = match.index;
+  pauseSheet();
+  soundAt([OPEN_MIDI[p.s] + p.f], audio.getCtx().currentTime + .01, .4);
+  if (match) updatePosition(match.index);
+  cur.note.textContent = describe(p);
+  highlight(match);
   drawNeck(cur.r, { seg: cur.segment, e: { notes: [p] } });
 }
 function setSheetPoints(box, marks, figure) {
@@ -318,118 +399,304 @@ function setSheetPoints(box, marks, figure) {
     scope: 'sheets', points: cur.points, compact: true, onPick: pickOnNeck,
   });
 }
-// Mástil del renglón r con la nota que suena resaltada (n = evento o null)
+// El gráfico de una posición se dibuja una sola vez. Las zonas para tocar
+// quedan encima de los puntos originales, sin cambiar sus formas ni etiquetas.
+function focusFret(i) {
+  cur.targets.forEach((target, k) => target.setAttribute('tabindex', i === k ? 0 : -1));
+}
+function moveFret(i, key) {
+  const { s, f } = cur.points[i];
+  const dx = (key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0) * (store.get('neck.left', false) ? -1 : 1);
+  const dy = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
+  let selected = i, distance = Infinity;
+  cur.points.forEach((p, j) => {
+    const along = dx ? (p.f - f) * dx : (p.s - s) * dy;
+    const across = Math.abs(dx ? p.s - s : p.f - f);
+    if (along > 0 && along + across * 3 < distance) {
+      distance = along + across * 3;
+      selected = j;
+    }
+  });
+  focusFret(selected);
+  cur.targets[selected].focus();
+}
+function flatTargets(box) {
+  const svg = box.querySelector('svg');
+  svg.setAttribute('role', 'group');
+  svg.setAttribute('aria-description', 'Recorré las posiciones con las flechas. Enter para tocar.');
+  const width = Number(svg.getAttribute('viewBox')?.split(' ')[2]);
+  box.style.setProperty('--neck-min', `${Math.floor(width * .83)}px`);
+  box.classList.toggle('mirror', !!store.get('neck.left', false));
+  const marks = svg.querySelectorAll('circle[r="11.5"],circle[r="12.5"],rect[width="23"]');
+  return [...marks].map((mark, i) => {
+    const p = cur.points[i];
+    const x = mark.hasAttribute('cx') ? Number(mark.getAttribute('cx')) : Number(mark.getAttribute('x')) + 11.5;
+    const y = mark.hasAttribute('cy') ? Number(mark.getAttribute('cy')) : Number(mark.getAttribute('y')) + 11.5;
+    const target = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    const attrs = {
+      x: x - 17, y: y - 14, width: 34, height: 28, rx: 6,
+      class: 'hj-fret', 'data-pick': i, role: 'button', tabindex: i === 0 ? 0 : -1, 'aria-label': describe(p),
+    };
+    Object.entries(attrs).forEach(([k, v]) => target.setAttribute(k, v));
+    svg.append(target);
+    if (!cur.figure.pos && !cur.figure.fig) {
+      const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      label.setAttribute('x', x);
+      label.setAttribute('y', y + 4);
+      label.setAttribute('class', 'hj-fret-label');
+      label.setAttribute('aria-hidden', 'true');
+      label.textContent = p.f;
+      svg.append(label);
+    }
+    return target;
+  });
+}
 function drawNeck(r, n) {
   if (!cur) return;
   const row = cur.rows[r];
   const box = cur.box.querySelector('.hj-neck');
   if (!row || !box) return;
-  const hot = new Set((n?.e.notes || []).filter((x) => x.f !== null).map((x) => `${x.s}-${x.f}`));
-  // solo la figura que suena (el tramo de la nota, o el primero del renglón); la nota que suena lleva un recuadro
-  // rojo y conserva su marca (tónica en círculo o cuadrado, dedo, intervalo del arpegio)
   cur.segment = (n || row.notes[0])?.seg;
   const seg = row.pos ? null : cur.segs[cur.segment];
-  if (!row.pos && !seg) { box.innerHTML = ''; return; }
-  const notes = row.pos ? F.posMarks(...row.pos) : [...seg.notes.values()].map(({ s, f }) => markOf(s, f, seg.fig, cur.ctx));
-  setSheetPoints(box, notes, row.pos ? row : seg);
+  const figure = row.pos ? row : seg;
+  if (!figure) return;
+  if (figure !== cur.figure) {
+    const marks = row.pos ? F.posMarks(...row.pos) : [...seg.notes.values()].map(({ s, f }) => markOf(s, f, seg.fig, cur.ctx));
+    setSheetPoints(box, marks, figure);
+    const fs = marks.map(x => x.f);
+    const from = Math.max(0, Math.min(...fs) - 1);
+    box.innerHTML = V.fretboard(marks, { names: stringNames(), label: seg?.label || row.h || cur.m.title, from, to: Math.max(...fs, from + 4) });
+    cur.targets = flatTargets(box);
+  }
+  const hot = new Set((n?.e.notes || []).filter(x => x.f !== null).map(x => `${x.s}-${x.f}`));
   const active = [];
-  const marks = notes.map((mk, i) => {
-    if (!hot.has(`${mk.s}-${mk.f}`)) return mk;
-    active.push(i);
-    // Sin figura, la nota que suena además se pinta para distinguirla de las otras.
-    return row.pos || seg.fig ? { ...mk, hot: true } : { s: mk.s, f: mk.f, color: ON, label: String(mk.f), hot: true };
+  cur.points.forEach((p, i) => {
+    const on = hot.has(`${p.s}-${p.f}`);
+    cur.targets[i].classList.toggle('fb-hot', on);
+    if (on) active.push(i);
   });
   cur.neck.set({ active });
-  const fs = marks.map((x) => x.f);
-  const lo = Math.min(...fs), hi = Math.max(...fs);
-  const from = lo === 0 ? 0 : Math.max(0, lo - 1);
-  box.innerHTML = V.fretboard(marks, { names: stringNames(), label: seg?.label || row.h || cur.m.title, from, to: Math.max(hi, from + 4) });
+  const target = cur.targets[active[0]];
+  if (!box.hidden && target && box.scrollWidth > box.clientWidth) {
+    const x = target.getBoundingClientRect().left - box.getBoundingClientRect().left;
+    if (x < 5 || x > box.clientWidth - 40) box.scrollLeft += x - box.clientWidth / 2;
+  }
 }
-function highlight(r, i) {
-  cur.box.querySelectorAll('.hj-rows .tb-n.on').forEach((t) => t.classList.remove('on'));
-  if (r == null) return;
-  const on = [...cur.box.querySelectorAll(`.hj-row[data-r="${r}"] .tb-n[data-i="${i}"]`)];
-  on.forEach((t) => t.classList.add('on'));
-  // en pantallas angostas la tablatura se desliza: sigue a la nota que suena
-  const tab = on[0]?.closest('.hj-tab');
+function highlight(n) {
+  cur.lit?.glyphs.forEach(t => t.classList.remove('on'));
+  cur.lit?.column.classList.remove('on');
+  cur.lit = n;
+  if (!n) return;
+  n.glyphs.forEach(t => t.classList.add('on'));
+  n.column.classList.add('on');
+  const tab = n.column.closest('.hj-tab');
   if (tab && tab.scrollWidth > tab.clientWidth) {
-    const x = on[0].getBoundingClientRect().left - tab.getBoundingClientRect().left;
-    if (x < 24 || x > tab.clientWidth - 40) tab.scrollLeft += x - tab.clientWidth / 3;
+    const x = n.column.getBoundingClientRect().left - tab.getBoundingClientRect().left;
+    if (x < 0 || x > tab.clientWidth - 35) tab.scrollLeft += x - tab.clientWidth / 3;
   }
 }
 function setRow(r, scroll) {
-  if (cur.r === r) return;
+  cur.elements[cur.r]?.classList.remove('cur');
   cur.r = r;
-  cur.box.querySelectorAll('.hj-row.cur').forEach((x) => x.classList.remove('cur'));
-  const el = cur.box.querySelector(`.hj-row[data-r="${r}"]`);
+  const el = cur.elements[r];
   el?.classList.add('cur');
   if (scroll && el && !el.closest('[hidden]')) {
     const panel = cur.box.querySelector('.hj-panel');
-    const top = el.getBoundingClientRect().top;
-    // con el mástil fijo, el renglón queda justo debajo del panel; si no, debajo de la barra de arriba
-    const minTop = panel && !panel.classList.contains('is-free') ? panel.getBoundingClientRect().bottom + 8 : 130;
-    if (top < minTop || el.getBoundingClientRect().bottom > innerHeight - 8) window.scrollBy({ top: top - minTop, behavior: calm() ? 'auto' : 'smooth' });
+    const { top, bottom } = el.getBoundingClientRect();
+    const style = window.getComputedStyle?.(panel);
+    const minTop = style?.position === 'sticky' ? (parseFloat(style.top) || 0) + panel.offsetHeight + 8 : 100;
+    if (top < minTop || bottom > window.innerHeight - 8) window.scrollBy({ top: top - minTop, behavior: calm() ? 'auto' : 'smooth' });
+  }
+}
+function inRange(index) {
+  return !cur.range || index >= cur.range.a && index <= cur.range.b;
+}
+function updatePosition(index) {
+  const { seek, seq, range } = cur;
+  cur.index = index;
+  const notes = seq[index].e.notes;
+  const info = notes.length === 1 ? describe(notes[0]) : notes.map(x => x.f === null ? '×' : noteName(PREF[pcOf(x.s, x.f)], prefs.notation)).join(' · ');
+  cur.note.textContent = info;
+  cur.note.title = notes.map(describe).join(', ');
+  cur.count.textContent = `${index + 1}/${seq.length}`;
+  seek.value = index + 1;
+  seek.setAttribute('aria-valuetext', `Nota ${index + 1} de ${seq.length}. ${cur.note.title}`);
+  const lo = range?.a ?? 0, hi = range?.b ?? seq.length - 1;
+  seek.style.setProperty('--at', `${100 * (index - lo) / Math.max(1, hi - lo)}%`);
+}
+function display(index, follow) {
+  const n = cur.seq[index];
+  if (follow || n.r !== cur.r) setRow(n.r, true);
+  updatePosition(index);
+  highlight(n);
+  drawNeck(n.r, n);
+}
+function rangeUI() {
+  const { box, range, selecting, from, seek, seq } = cur;
+  const btn = box.querySelector('[data-hj-ab]');
+  const tip = box.querySelector('.hj-tip');
+  const repeat = box.querySelector('[data-hj-loop]');
+  btn.setAttribute('aria-pressed', String(selecting || !!range));
+  btn.title = selecting ? 'Cancelar selección' : range ? `Quitar pasaje ${range.a + 1}–${range.b + 1}` : 'Repetir un pasaje';
+  btn.setAttribute('aria-label', btn.title);
+  seek.title = selecting ? 'Elegí una nota con las flechas y confirmá con Enter' : 'Mové la barra para probar cada nota';
+  tip.hidden = !selecting;
+  tip.textContent = selecting ? (from == null ? 'Tocá el inicio' : 'Tocá el final') : '';
+  cur.note.hidden = selecting;
+  repeat.setAttribute('aria-pressed', String(cur.loop));
+  repeat.title = `${cur.loop ? 'Dejar de repetir' : 'Repetir'} ${range ? 'el pasaje' : 'la tablatura'}`;
+  seek.min = (range?.a ?? 0) + 1;
+  seek.max = range ? range.b + 1 : seq.length;
+  seek.disabled = !!range && range.a === range.b;
+  updatePosition(cur.index);
+}
+function clearRange() {
+  if (!cur.range && !cur.selecting) return;
+  cur.box.querySelectorAll('.hj-hit.edge,.hj-hit.passage').forEach(t => t.classList.remove('edge', 'passage'));
+  cur.cancelRepeat?.();
+  cur.loop = cfg().loop;
+  cur.from = cur.range = null;
+  cur.selecting = false;
+  rangeUI();
+}
+function selectEdge(index) {
+  const { from, seq } = cur;
+  seq[index].column.classList.add('edge');
+  if (from == null) {
+    cur.from = index;
+    preview(index);
+    rangeUI();
+    return;
+  }
+  const a = Math.min(from, index), b = Math.max(from, index);
+  cur.selecting = false;
+  cur.range = { a, b };
+  cur.loop = true;
+  for (let i = a; i <= b; i++) seq[i].column.classList.add('passage');
+  cur.index = a;
+  rangeUI();
+  start(a);
+}
+function preview(index, sound = true) {
+  if (!cur.seq[index] || !inRange(index)) return;
+  cur.resume = index;
+  pauseSheet();
+  display(index, true);
+  const { midis } = cur.seq[index];
+  if (sound) soundAt(midis, audio.getCtx().currentTime + .01, .4);
+}
+function setTempo(value) {
+  const bpm = Math.max(30, Math.min(240, Math.round(value)));
+  save({ bpm });
+  cur.box.querySelector('[data-hj-bpmv]').value = bpm;
+}
+function togglePlayback() {
+  if (cur.timer) pauseSheet();
+  else {
+    if (cur.selecting) clearRange();
+    start(cur.resume);
   }
 }
 
-// Reproducción desde el renglón r0, evento i0 (programa con anticipación para que el tempo no se corra)
-function start(r0 = 0, i0 = null) {
+// El reloj de audio adelanta la programación. El cursor y el punto de
+// reanudación avanzan recién cuando llega el instante de escuchar la nota.
+function start(index) {
   pauseSheet();
-  audio.preload();
-  const seq = [];
-  cur.rows.forEach((row, r) => {
-    if (r < r0) return;
-    row.notes.forEach((n) => { if (r > r0 || i0 == null || n.i >= i0) seq.push({ r, ...n, midis: n.e.notes.filter((x) => x.f !== null).map((x) => OPEN_MIDI[x.s] + (x.to ?? x.f)) }); });
-  });
-  if (!seq.length) return;
-  const ctx = audio.getCtx();
-  const c = cfg();
-  const step = 60 / c.bpm / c.sub;
-  let k = 0;
-  let t = ctx.currentTime + 0.12;
-  syncPlay(cur.box, true);
   const me = cur;
-  cur.timer = setInterval(() => {
-    while (t < ctx.currentTime + 0.15) {
-      if (k >= seq.length) {
-        if (!cfg().loop) {
-          const endAt = t;
-          clearInterval(me.timer);
-          me.timer = null;
-          me.vis.push(setTimeout(() => { highlight(null); syncPlay(me.box, false); drawNeck(me.r, null); }, Math.max(0, (endAt - ctx.currentTime) * 1000 + 300)));
+  const { seq, vis } = me;
+  if (!seq.length) return;
+  audio.preload();
+  const ctx = audio.getCtx();
+  let next = inRange(index) && seq[index] ? index : me.range?.a ?? 0;
+  me.resume = next;
+  let time = ctx.currentTime + .055;
+  let first = true;
+  syncPlay(me.box, true);
+  function schedule() {
+    const now = ctx.currentTime;
+    // Al volver de una pestaña suspendida, evitar una ráfaga de notas atrasadas.
+    if (time < now - .08) time = now + .02;
+    while (time < now + .09 && !me.cancelRepeat) {
+      const begin = me.range?.a ?? 0, end = me.range?.b ?? seq.length - 1;
+      if (next > end) {
+        if (me.loop) {
+          // No dejar armada otra vuelta si se apaga el bucle justo en el último pulso.
+          if (time > now + .04) return;
+          next = begin;
+        } else {
+          if (now >= time) {
+            clearInterval(me.timer);
+            me.timer = null;
+            me.resume = begin;
+            syncPlay(me.box, false);
+          }
           return;
         }
-        k = 0;
-        t += step * 2; // respiro al repetir
       }
-      const n = seq[k];
-      if (n.midis.length) me.srcs.push(...audio.chordAt(n.midis, t, step * 1.6, 0.012, n.midis.length > 1 ? 0.5 : 0.85));
-      me.vis.push(setTimeout(() => { setRow(n.r, true); highlight(n.r, n.i); drawNeck(n.r, n); }, Math.max(0, (t - ctx.currentTime) * 1000)));
-      k++;
-      t += step;
+      const { bpm, sub } = cfg();
+      const step = 60 / bpm / sub;
+      const n = seq[next];
+      const at = time;
+      const sources = soundAt(n.midis, at, step * 1.6);
+      const id = setTimeout(() => {
+        vis.delete(id);
+        if (me !== cur || !me.timer) return;
+        if (n.index === begin) me.cancelRepeat = null;
+        const last = me.range?.b ?? seq.length - 1;
+        me.resume = n.index < last ? n.index + 1 : me.range?.a ?? 0;
+        display(n.index, first);
+        first = false;
+      }, Math.max(0, (time - ctx.currentTime) * 1000));
+      vis.add(id);
+      if (n.index === begin && !first) {
+        me.cancelRepeat = () => {
+          clearTimeout(id);
+          vis.delete(id);
+          sources.forEach(s => s.stop());
+          time = at;
+          next = end + 1;
+          me.cancelRepeat = null;
+        };
+      }
+      next++;
+      time += step;
     }
-    if (me.srcs.length > 96) me.srcs = me.srcs.slice(-48);
-    if (me.vis.length > 200) me.vis = me.vis.slice(-100);
-  }, 25);
+  }
+  me.timer = setInterval(schedule, 20);
+  schedule();
 }
 
 function onClick(e) {
   if (!cur || cur.box !== e.currentTarget) return;
   const box = cur.box;
   const b = e.target.closest('button');
-  e.stopPropagation(); // los controles de la hoja no son de la página que la contiene
-  if (b?.dataset.hjPlay !== undefined) { if (cur.timer) stopHoja(); else start(cur.r, null); return; }
-  if (b?.dataset.hjBpm) {
-    const bpm = Math.max(30, Math.min(240, cfg().bpm + Number(b.dataset.hjBpm)));
-    save({ bpm });
-    box.querySelector('[data-hj-bpmv]').textContent = bpm;
-    if (cur.timer) start(cur.r, null);
+  e.stopPropagation();
+  if (b?.hasAttribute('data-hj-play')) return togglePlayback();
+  if (b?.hasAttribute('data-hj-loop')) {
+    if (cur.loop) cur.cancelRepeat?.();
+    cur.loop = !cur.loop;
+    if (!cur.range) save({ loop: cur.loop });
+    rangeUI();
     return;
   }
+  if (b?.hasAttribute('data-hj-ab')) {
+    if (cur.range || cur.selecting) return clearRange();
+    if (box.querySelector('[data-pane="tab"]').hidden) box.querySelector('[data-hj-view="tab"]').click();
+    pauseSheet();
+    cur.selecting = true;
+    rangeUI();
+    return;
+  }
+  if (b?.hasAttribute('data-hj-home')) {
+    const home = cur.range?.a ?? 0;
+    if (cur.timer) start(home);
+    else preview(home, false);
+    return;
+  }
+  if (b?.dataset.hjBpm) return setTempo(cfg().bpm + Number(b.dataset.hjBpm));
   if (b?.dataset.hjSub) {
     save({ sub: Number(b.dataset.hjSub) });
-    box.querySelectorAll('[data-hj-sub]').forEach((x) => x.setAttribute('aria-pressed', x === b));
-    if (cur.timer) start(cur.r, null);
+    box.querySelectorAll('[data-hj-sub]').forEach(x => x.setAttribute('aria-pressed', x === b));
     return;
   }
   // plegar o desplegar el mástil del panel (queda la línea con la nota que suena)
@@ -444,31 +711,46 @@ function onClick(e) {
   }
   if (b?.dataset.hjView) {
     const v = b.dataset.hjView;
+    if (v === 'orig' && cur.selecting) clearRange();
     box.querySelectorAll('[data-hj-view]').forEach((x) => x.setAttribute('aria-pressed', x === b));
     box.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== v; });
     syncNeckVisibility();
     return;
   }
-  // un número de la tablatura: suena y la reproducción sigue desde ahí
-  const num = e.target.closest('.tb-n');
-  const row = e.target.closest('.hj-row');
-  if (row) {
-    const r = Number(row.dataset.r);
-    const i = num?.dataset.i != null ? Number(num.dataset.i) : null;
-    setRow(r, false);
-    if (i != null) start(r, i);
-    else { highlight(null); drawNeck(r, null); }
+  if (b?.dataset.view3 === 'left' || b?.hasAttribute('data-neck3d')) {
+    box.querySelector('.hj-neck').classList.toggle('mirror', !!store.get('neck.left', false));
+    return;
   }
+  const fret = e.target.closest('.hj-fret');
+  if (fret) {
+    const i = Number(fret.dataset.pick);
+    focusFret(i);
+    return pickOnNeck(i);
+  }
+  const hit = e.target.closest('.tb-n,.hj-hit');
+  const row = e.target.closest('.hj-row');
+  if (!row) return;
+  const notes = cur.rows[Number(row.dataset.r)].notes;
+  const n = hit ? notes.find(n => n.i === Number(hit.dataset.i)) : notes[0];
+  if (!n) return;
+  if (cur.selecting) return selectEdge(n.index);
+  if (!inRange(n.index)) clearRange();
+  if (hit) start(n.index);
+  else preview(n.index, false);
 }
 
-// Espacio: escuchar / parar (en la pantalla de la hoja, o con el foco dentro de una hoja abierta)
 window.addEventListener('keydown', (e) => {
   if (!cur || !document.body.contains(cur.box) || cur.box.closest('[hidden]')) return;
-  if (e.target.closest?.('[data-neck3d],.neck-scene')) return;
-  if (!cur.full && !cur.box.contains(document.activeElement) && !cur.box.parentElement.contains(document.activeElement)) return;
-  if (e.key !== ' ' || e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-  if (e.target.tagName === 'BUTTON' && !cur.box.parentElement.contains(e.target)) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('dialog, [contenteditable], .neck-scene')) return;
+  if (!cur.box.contains(e.target) && !(cur.full && e.target === document.body)) return;
+  const fret = e.target.closest?.('.hj-fret');
+  if (e.key === 'Escape' && cur.selecting) clearRange();
+  else if (fret && e.key.startsWith('Arrow')) moveFret(Number(fret.dataset.pick), e.key);
+  else if (fret && [' ', 'Enter'].includes(e.key)) pickOnNeck(Number(fret.dataset.pick));
+  else if (e.key === 'Enter' && e.target === cur.seek && cur.selecting) selectEdge(cur.index);
+  else if (e.key === ' ' && (e.target === cur.seek || !e.target.closest?.('a, button, input, select, textarea'))) {
+    if (!e.repeat) togglePlayback();
+  } else return;
   e.preventDefault();
   e.stopPropagation();
-  cur.box.querySelector('[data-hj-play]')?.click();
 }, true);

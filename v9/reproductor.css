@@ -1,0 +1,119 @@
+/* El tempo y las dos formas de repetir siempre acompañan al cursor. */
+.hj-panel, .hj-setup { container-type:inline-size }
+.hj-panel .hj-ctl, .hj-track {
+  display:flex; align-items:center; flex-wrap:nowrap; gap:8px;
+  font-variant-numeric:tabular-nums;
+}
+.hj-panel .hj-track { margin-top:4px; gap:11px; font-size:12px }
+.hj-panel .hj-ctl .primary {
+  min-width:115px; height:40px; border-radius:10px; font-size:14px; padding:0 12px;
+}
+.hj-panel .hj-ctl .primary svg { width:20px; height:20px; flex:none }
+.hj-panel .hj-bpm { height:40px; padding:2px; gap:1px; border-radius:10px }
+.hj-bpm input {
+  width:3.5ch; padding:0; height:30px; appearance:textfield; -moz-appearance:textfield;
+  color:var(--ink); font:650 16px/1 var(--ui); text-align:center; border:0; background:none;
+}
+.hj-bpm input::-webkit-inner-spin-button,.hj-bpm input::-webkit-outer-spin-button { appearance:none; margin:0 }
+.hj-bpm button.ib { font-size:19px; color:var(--ink); border-radius:7px }
+.hj-panel .hj-track button, .hj-panel .hj-ab {
+  display:inline-flex; align-items:center; justify-content:center; flex:none; gap:6px;
+  padding:0 11px; min-height:40px; border:1px solid var(--line); border-radius:9px;
+  background:transparent; font:600 13px/1 var(--ui); cursor:pointer; color:var(--ink);
+}
+.hj-panel .hj-track button { min-height:34px; padding:0 9px }
+.hj-panel .hj-track [data-hj-home] { width:34px; padding:0; border-color:transparent }
+.hj-track button svg, .hj-panel .hj-ab svg {
+  width:17px; height:17px; stroke:currentColor; stroke-width:1.9;
+  stroke-linecap:round; stroke-linejoin:round; fill:none;
+}
+.hj-panel .hj-track b { font:600 21px/1 var(--ui) }
+.hj-panel .hj-track button[aria-pressed=true], .hj-panel .hj-ab[aria-pressed=true] {
+  color:var(--accent); border-color:color-mix(in srgb,var(--accent) 65%,transparent);
+  background:color-mix(in srgb,var(--accent) 10%,transparent);
+}
+.hj-subs button[aria-pressed=true] { color:var(--ink); background:var(--panel); box-shadow:0 0 0 1px var(--line) }
+.hj-panel .hj-ctl button.neck-toggle[data-neck3d] { margin-left:auto; min-height:40px }
+.hj-count { color:var(--muted); min-width:8ch; text-align:center }
+.hj-note, .hj-tip {
+  min-width:0; width:145px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  color:var(--ink); font-weight:550; text-align:center;
+}
+.hj-tip { color:var(--accent) }
+.hj-track input[type=range] {
+  flex:1 1 0; width:0; min-width:38px; height:32px; margin:0; padding:0;
+  cursor:pointer; appearance:none; accent-color:var(--accent); background:transparent;
+  --track:linear-gradient(to right, var(--accent) var(--at), color-mix(in srgb,var(--muted) 42%,transparent) var(--at));
+}
+.hj-track input::-webkit-slider-runnable-track { background:var(--track); height:4px; border-radius:3px }
+.hj-track input::-webkit-slider-thumb {
+  appearance:none; width:14px; height:14px; border-radius:50%; background:var(--accent); margin-top:-5px;
+}
+.hj-track input::-moz-range-track { background:var(--track); height:4px; border-radius:3px }
+.hj-track input::-moz-range-thumb { width:14px; height:14px; border:0; border-radius:50%; background:var(--accent) }
+.hj-tab { overscroll-behavior-x:contain; scrollbar-width:thin }
+.hj-tab .tab { user-select:none; -webkit-user-select:none }
+.hj-tab .tab :is(line, .tb-tech, .tb-bend) { pointer-events:none }
+.hj-tab .hj-hit { fill:transparent; cursor:pointer }
+.hj-tab .hj-hit.passage { fill:#ffebd9 }
+.hj-tab .hj-hit.edge { fill:#ffcfaa; stroke:#b6400c; stroke-width:1.2px }
+.hj-tab .hj-hit.on { fill:#ffd8df }
+.hj-tab .tab .tb-n.on { fill:#b31433; font-weight:800 }
+.hj-panel .hj-neck {
+  display:block; overflow-x:auto; margin-top:6px; padding:4px 6px 0;
+  border-radius:11px; scrollbar-width:thin; overscroll-behavior-x:contain;
+}
+.hj-panel .hj-neck svg { display:block; margin:auto; max-height:180px; min-width:var(--neck-min,0) }
+.hj-panel .hj-neck .hj-fret {
+  fill:transparent; stroke:transparent; stroke-width:2.5px;
+  cursor:pointer; touch-action:manipulation;
+}
+.hj-panel .hj-fret.fb-hot { fill:#ff72862e; stroke:#c01b39 }
+.hj-panel .hj-fret:focus-visible { stroke:#135584; outline:none }
+.hj-panel .hj-boards .neck-scene { margin-top:6px }
+.hj-panel .neck-compact .nd-controls span { display:inline }
+.hj-panel :is(button, input):focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+@media(hover:hover) {
+  .hj-panel .hj-track button:hover, .hj-panel .hj-ab:hover, .hj-panel .hj-bpm .ib:hover {
+    background:color-mix(in srgb,var(--ink) 9%,transparent); color:var(--ink);
+  }
+  .hj-tab .hj-hit:not(.on):hover { fill:#ffe7d6; stroke:#b6400c }
+  .hj-panel .hj-fret:not(.fb-hot):hover { stroke:#b6400c }
+}
+@container(max-width:560px) {
+  .hj-subs span { display:none }
+  .hj-subs button { min-width:36px }
+  .hj-lbl { display:inline; font-size:12.5px; color:var(--muted) }
+  .hj-panel .hj-track { gap:6px }
+  .hj-panel .neck-compact .nd-controls span { display:none }
+  .hj-panel .hj-neck svg { max-height:150px }
+}
+@container(max-width:440px) {
+  .hj-panel .hj-ctl { gap:5px }
+  .hj-panel .hj-ctl .primary { flex:0 0 40px; min-width:40px; padding:0 }
+  .hj-panel .hj-ctl .primary span { display:none }
+  .hj-panel .hj-ctl .hj-ab, .hj-panel .hj-ctl button.neck-toggle[data-neck3d] {
+    min-width:43px; padding:0 7px; gap:4px;
+  }
+  .hj-count { display:none }
+  .hj-note, .hj-tip { width:123px; font-size:11.5px }
+  .hj-panel .hj-track button { padding:0 6px; gap:4px; font-size:12px }
+}
+@container(max-width:335px) {
+  .hj-panel .hj-ctl .hj-ab svg, .hj-panel .hj-ctl button.neck-toggle[data-neck3d] svg.ico { display:none }
+  .hj-panel .hj-bpm small { display:none }
+  .hj-panel .hj-track { gap:3px }
+  .hj-note, .hj-tip { width:auto; max-width:115px; flex:0 1 auto }
+}
+@container(max-width:260px) {
+  .hj-panel .hj-ctl, .hj-panel .hj-track { flex-wrap:wrap }
+  .hj-panel .hj-ctl button.neck-toggle[data-neck3d] { margin-left:0 }
+}
+@media(max-height:530px) {
+  .hj-panel:has(.hj-boards:not([hidden])) { position:relative; top:auto }
+}
+.hj-panel .hj-neck.mirror svg,
+.hj-panel .hj-neck.mirror svg text { transform:scaleX(-1); transform-origin:center }
+.hj-panel .hj-neck.mirror svg text { transform-box:fill-box }
+.hj-panel .hj-neck svg .hj-fret-label { display:none; pointer-events:none; font:700 12px var(--ui); fill:#9e1729; text-anchor:middle }
+.hj-panel .hj-neck svg .fb-hot + .hj-fret-label { display:block }

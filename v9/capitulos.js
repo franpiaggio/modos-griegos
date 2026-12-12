@@ -15,16 +15,18 @@ import * as audio from './audio.js';
 
 let root = null, session = null, current = '', dispose = null;
 let lesson = null;
+let wide = false;
 export function mount(el) {
   root = el;
   window.addEventListener('keydown', onKey);
   onPrefs(k => {
-    if (document.body.dataset.sec !== 'capitulos' || !['notation','sound','labels','tonic'].includes(k)) return;
+    if (document.body.dataset.sec !== 'capitulos' || k !== 'notation') return;
     if (session) session.render();
-    else if (k !== 'sound') { lesson = null; route(current); }
+    else if (current) { lesson = null; route(current); }
   });
 }
 export function leave() {
+  session?.stopAudio?.();
   session = null; lesson = null;
   dispose?.(); dispose = null;
   stopHoja(); stopBase(); audio.stop();
@@ -39,7 +41,7 @@ export function route(sub) {
   current = sub || '';
   const [id, mode, view] = current.split('/');
   const c = chapterById(id);
-  if (!c || mode==='hoja' || mode==='desafio') leave();
+  if (!c || mode==='hoja' || mode==='desafio') { leave(); window.scrollTo(0,0); }
   if (!c) { dispose = showHome(root); return; }
   document.title = key(c) + ' · Pilares';
   if (mode === 'hoja' && view) return renderHoja(root, view);
@@ -52,6 +54,7 @@ export function route(sub) {
   store.set('pl.last',{id,i,view:go});
   if (lesson && lesson.c===c && lesson.i===i) return lesson.switchView(go);
   leave();
+  window.scrollTo(0,0);
   renderLesson(c, i, go);
 }
 
@@ -71,6 +74,8 @@ function rail(c, i) {
   </aside>`;
 }
 
+const expandView = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>';
+const shrinkView = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h6V4m4 0v6h6m0 4h-6v6m-4 0v-6H4"/></svg>';
 function renderLesson(c, i, go) {
   const s = c.pl.secs[i];
   const len = c.pl.secs.length;
@@ -82,12 +87,20 @@ function renderLesson(c, i, go) {
   const forward = end ? CHAPTERS[c.n] ? '#/capitulos/'+CHAPTERS[c.n].id : '#/capitulos' : sectionURL(c,i+1);
   const label = end ? (CHAPTERS[c.n]?.short || 'Volver al programa') : i===len-1 ? endLabel(c) : 'Siguiente lección';
   const back = i>0 ? sectionURL(c,i-1) : '#/capitulos';
+  document.title = title+' · '+key(c)+' · Pilares';
   root.innerHTML = `<div class="lesson-layout pl-body">
     ${rail(c,i)}
     <div class="lesson-main">
       <header class="lesson-head">
-        <div class="lesson-at">${end?esc(key(c)):'Lección '+(i+1)+' de '+len}
+        <div class="lesson-toolbar">
+         <div class="lesson-at">${end?esc(key(c)):'Lección '+(i+1)+' de '+len}
           ${end?'':`<span class="lesson-done" ${completed?'':'hidden'}>${icon('check')} Práctica hecha</span>`}</div>
+         ${end?'':`<div class="lesson-tools">
+           <button type="button" data-wide aria-keyshortcuts="F"></button>
+           <a href="${back}" title="${i?'Lección anterior':'Volver al programa'}" aria-label="${i?'Lección anterior':'Volver al programa'}">${ICON.back}</a>
+           <a href="${forward}" title="${esc(label)}" aria-label="${esc(label)}">${ICON.next}</a>
+         </div>`}
+        </div>
         <h1>${esc(title)}</h1>
         <p>${esc(summary)}</p>
       </header>
@@ -107,9 +120,28 @@ function renderLesson(c, i, go) {
   if (end) return;
   const lab = page.querySelector('.guided');
   const article = page.querySelector('.reading');
+  const expand=page.querySelector('[data-wide]');
+  function showWide(value,scroll=true) {
+    wide=value;
+    page.classList.toggle('wide',value);
+    const label=wide?'Restaurar':'Ampliar';
+    expand.innerHTML=(wide?shrinkView:expandView)+'<span>'+label+'</span>';
+    expand.title=label+' la lección (F)';
+    expand.setAttribute('aria-label',label+' la lección');
+    expand.setAttribute('aria-pressed',String(wide));
+    if(scroll && !lab.hidden) window.scrollTo(0,0);
+  }
+  expand.onclick=()=>showWide(!wide);
+  showWide(wide,false);
+  let activeTab;
+  const offsets=new Map();
   // Mantener el ejercicio en el DOM permite consultar el texto sin perder el recorrido.
   function switchView(request) {
     const tab = tabs.find(([k])=>k===request)?.[0] || 'practica';
+    if(activeTab===tab)return;
+    if(activeTab) offsets.set(activeTab, window.scrollY || 0);
+    activeTab=tab;
+    page.dataset.tab=tab;
     page.querySelectorAll('[data-view]').forEach(a=>{
       if (tab===a.dataset.view) a.setAttribute('aria-current','page');
       else a.removeAttribute('aria-current');
@@ -119,7 +151,7 @@ function renderLesson(c, i, go) {
     article.hidden = !lab.hidden;
     if (!lab.hidden) {
       article.replaceChildren();
-      if (dispose) return;
+      if (dispose) { window.scrollTo(0,offsets.get(tab)||0); return; }
       const start = ['p3','p5','final'].includes(c.id) ? ear : fretboard;
       dispose = start(lab,c.id,i,()=>{
         saveLab(c,i);
@@ -136,8 +168,9 @@ function renderLesson(c, i, go) {
         else if (r.firstPass) toast(c.parallel?'Rutina completa':'Proyecto final completado');
       }});
     }
+    window.scrollTo(0,offsets.get(tab)||0);
   }
-  lesson = { c, i, switchView };
+  lesson = { c, i, switchView,showWide };
   switchView(go);
 }
 function closeHtml(c) {
@@ -196,6 +229,9 @@ function onKey(e) {
     if (e.key === 'Enter' && e.target.closest('button, a') && !e.target.matches('[data-next], [data-again]')) return;
     session.key(e);
     return;
+  }
+  if(lesson && !e.defaultPrevented && !e.repeat && !document.querySelector('dialog[open], .vz:not([hidden])') && !e.target.isContentEditable) {
+    if(e.key.toLowerCase()==='f' || (e.key==='Escape' && wide)) { e.preventDefault(); lesson.showWide(!wide); return; }
   }
   if (prefs.mano !== 'on' || e.target.closest('button,[role=button]')) return;
   const next = ['ArrowRight','ArrowDown','PageDown'].includes(e.key);
