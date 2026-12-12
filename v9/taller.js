@@ -461,7 +461,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
   function handle(e) {
     const b=e.target.closest('button');
     if(!b || !root.contains(b) || b.disabled) return;
-    if(b.dataset.neck3d!=null) return stop();
+    if(b.dataset.neck3d!=null) return;
     if(b.dataset.point!=null) return select(Number(b.dataset.point));
     if(b.dataset.step!=null) return preview(Number(b.dataset.step));
     if(b.dataset.label) { labels=b.dataset.label; update(); return; }
@@ -473,7 +473,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
         if(!looping && playing) stop();
         break;
       case 'base': stop(); track(...audio.playChord(current().backing)); break;
-      case 'hint': stop(); guided=!guided; update(); break;
+      case 'hint': guided=!guided; update(); break;
       case 'free': stop(); free=!free; update(); break;
       case 'reset':
         stop(); cursor=0; done=false; update();

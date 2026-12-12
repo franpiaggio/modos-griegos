@@ -74,7 +74,7 @@
   .wide .lesson-head{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:16px}
   .wide .lesson-toolbar{display:contents}
   .wide .lesson-tools{order:3;justify-self:end}
-  .wide .lesson-head h1 {grid-column:2;grid-row:1}
+  .wide .lesson-name {grid-column:2;grid-row:1}
   .wide .lesson-head {grid-template-columns:auto 1fr auto}
 }
 /* Buscador con filtros y navegación por teclado. */
@@ -160,9 +160,9 @@
   .lesson-layout .lesson-content.guided{padding:13px 10px}
 }
 @media(max-width:360px) {
-  .dashboard .jump-bar small,.dashboard .hero-actions .begin svg,.trial .brand svg{display:none}
-  .trial .top .brand{min-width:0;width:0}
-  .trial .top .brand:focus{width:auto}
+  .dashboard .jump-bar small,.dashboard .hero-actions .begin svg{display:none}
+  .trial .top .brand{min-width:25px}
+  .trial .top .trial-exit{font-size:11px;padding:0 5px}
   .dashboard .jump-bar>*{gap:4px;font-size:11.5px}
 }
 .pl-seq-h,.pl-audio{flex-wrap:wrap}
@@ -179,4 +179,78 @@
   #v-tecnica .tx-seek input{grid-column:1/3;width:100%;height:32px}
   #v-tecnica #txReadout{white-space:nowrap;text-align:right}
   #v-tecnica #txHome{justify-self:end}
+}
+
+/* El título de la lección se mantiene entero. El selector móvil agrupa el programa completo. */
+.mobile-picker,[data-about],.compact-position {display:none}
+.dashboard .track-open svg.album {width:clamp(42px,4vw,51px);height:auto;aspect-ratio:1;stroke:none;border-radius:8px;fill:inherit}
+.dashboard .track-open:hover svg.album {transform:rotate(-4deg)}
+.track-open.track-more .track-copy {min-width:0}
+.track-open.track-more .track-copy small {font-weight:450}
+@media(max-width:960px){
+  .lesson-layout .lesson-nav,.lesson-toolbar .lesson-at {display:none}
+  .lesson-toolbar .mobile-picker {display:inline-flex;align-items:center;gap:4px;color:var(--accent);position:relative;min-width:0;font-size:13px;font-weight:600;min-height:40px}
+  .mobile-picker svg,[data-about] svg {fill:none;width:16px;height:16px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .mobile-picker>svg{transform:rotate(90deg)}
+  .picker-done {color:var(--ok);display:flex}
+  .mobile-picker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}
+  .mobile-picker:focus-within{outline:2px solid var(--ring);border-radius:6px}
+  .lesson-layout .lesson-head {display:block}
+  .lesson-layout .lesson-toolbar {display:flex}
+  .lesson-layout .lesson-name {display:flex;align-items:center;gap:6px;justify-content:space-between}
+  .lesson-layout .lesson-name h1 {margin:6px 0;font-size:clamp(22px,4.6vw,28px)}
+  .lesson-layout[data-tab="practica"] [data-about] {
+    display:grid;place-items:center;flex:none;width:38px;height:38px;color:var(--muted);background:none;border:0;padding:0;border-radius:8px
+  }
+  [data-about] svg{width:19px;height:19px}
+  .lesson-name [data-about][aria-expanded=true] {background:var(--soft);color:var(--accent)}
+  .lesson-layout[data-tab="practica"]:not(.show-about) #lesson-summary {display:none}
+  .lesson-layout.show-about #lesson-summary {display:block;margin:4px 0 9px}
+  .lesson-layout .lesson-tabs{margin:0 0 10px;gap:12px}
+  .wide .lesson-toolbar .mobile-picker{display:none}
+  .wide .lesson-toolbar .lesson-at {display:flex}
+  .wide .lesson-name h1{font-size:18px}
+  .lesson-layout.wide[data-tab="practica"] .lesson-head .lesson-name,.lesson-layout.wide[data-tab="practica"] #lesson-summary {display:none}
+  .lesson-layout[data-tab="practica"] .lesson-head .lesson-tools>[data-wide]{display:inline-flex}
+  .lesson-layout {margin-top:8px}
+}
+@media(max-width:520px) {
+  .lesson-tabs{justify-content:flex-start;gap:19px}
+  .lesson-tabs a{justify-content:center;flex:auto}
+  .lesson-layout .lesson-tabs a{min-height:41px}
+  .lesson-layout .lesson-tabs{gap:10px}
+  .lesson-layout .wk .wk-feedback {min-height:1.4em}
+  .lesson-layout .wk .wk-response{margin-top:6px}
+  .dashboard .track-open svg.album {width:40px}
+}
+@media(max-width:360px) {
+  .dashboard .track-open svg.album {width:34px}
+  .dashboard .track-open .track-copy small {font-size:10px;gap:4px}
+  .lesson-layout .lesson-tabs a{font-size:11.5px}
+  .lesson-layout .lesson-tabs{gap:6px}
+  .lesson-toolbar .mobile-picker{font-size:12px}
+}
+@media(min-width:961px) and (max-height:840px) {
+  .lesson-layout:not(.wide)[data-tab="practica"] .lesson-head{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 12px
+  }
+  .lesson-layout:not(.wide)[data-tab="practica"] .compact-position {display:block;margin-left:auto;font-size:12px;color:var(--accent)}
+  .lesson-layout:not(.wide)[data-tab="practica"] .lesson-toolbar {display:contents}
+  .lesson-layout:not(.wide)[data-tab="practica"] .lesson-at {display:none}
+  .lesson-layout:not(.wide)[data-tab="practica"] .lesson-tools {grid-column:2;grid-row:1}
+  .lesson-layout:not(.wide)[data-tab="practica"] .lesson-name {grid-column:1;grid-row:1}
+  .lesson-layout:not(.wide)[data-tab="practica"] h1 {margin:0;font-size:27px}
+  .lesson-layout:not(.wide)[data-tab="practica"] #lesson-summary {grid-column:1/-1;max-width:100%}
+  .lesson-layout[data-tab="practica"] .lesson-tabs{margin:3px 0 10px}
+  .lesson-layout[data-tab="practica"] .lesson-tabs a{min-height:39px}
+  .lesson-layout .lesson-content.guided{padding-block:14px}
+  .lesson-layout .wk .wk-goal{margin:4px 0 10px}
+  .lesson-layout .wk .wk-path{margin-top:10px}
+  .lesson-layout .wk .wk-response {margin-top:7px}
+  .lesson-layout .wk .wk-status{display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap}
+  .lesson-layout .wk .wk-feedback{margin-top:0}
+  .lesson-layout .wk .wk-neck {height:clamp(220px,31dvh,253px);margin-top:6px}
+  .lesson-layout .wk .wk-point {width:36px}
+  .lesson-layout .wk .neck-scene:not([hidden]){margin-top:6px}
+  .lesson-layout .wk .nd-surface{height:clamp(243px,34dvh,287px)}
 }

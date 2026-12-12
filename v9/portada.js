@@ -43,8 +43,8 @@ function track(c, active) {
       <button class="track-open track-more" aria-controls="list-${c.id}" aria-expanded="false" title="Ver lecciones de ${esc(c.short)}">
         <span class="track-no">${done?icon('check'):String(c.n).padStart(2,'0')}</span>
         ${cover(c.n)}
-        <div class="track-copy"><strong>${esc(chapterName(c))}</strong>
-        <small>${done?'Completado':labs ? labs+' de '+n+' prácticas' : n+(n===1?' lección':' lecciones')}<i></i>${tasks?tasks+'/':''}${taskTotal(c)} ${c.id==='p5'?'ejercicios':c.id==='final'?'tareas':'actividades'}</small></div>
+        <span class="track-copy"><strong>${esc(chapterName(c))}</strong>
+        <small>${done?'Completado':labs ? labs+' de '+n+' prácticas' : n+(n===1?' lección':' lecciones')}<i></i>${tasks?tasks+'/':''}${taskTotal(c)} ${c.id==='p5'?'ejercicios':c.id==='final'?'tareas':'actividades'}</small></span>
         ${ICON.next}
       </button>
       <a class="open-lab" href="${sectionURL(c,Math.max(0,c.pl.secs.findIndex((_,i)=>!readState(c,i))),'practica')}" aria-label="Practicar ${esc(c.short)}" title="Abrir práctica guiada"><span>Practicar</span>${ICON.play}</a>

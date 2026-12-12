@@ -41,9 +41,9 @@ export function windowFor(points, active, current, limit=8) {
 export function createScene({host,after,points=[],onPick,onFret,compact=false,glide=false}) {
   const root=document.createElement('div');
   root.className='neck-scene'+(compact?' neck-compact':'');
-  root.innerHTML=`<div class="nd-surface" role="group" aria-label="Diapasón 3D. Arrastrá para girar.">
+  root.innerHTML=`<div class="nd-surface" role="group">
     <canvas aria-hidden="true"></canvas>
-    <div class="nd-strings" aria-hidden="true">${[1,2,3,4,5,6].map(s=>`<span><b>${s}</b><i>${noteName(PREF[OPEN_PC[s]],prefs.notation)}</i></span>`).join('')}</div>
+    <div class="nd-strings" aria-hidden="true">${[1,2,3,4,5,6].map(s=>`<span><b>${s}</b><i></i></span>`).join('')}</div>
     <div class="nd-points"></div>
   </div>
   <div class="nd-row">
@@ -66,6 +66,7 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
   const get=s=>root.querySelector(s);
   const plane=get('.nd-surface'), layer=get('.nd-points'), canvas=get('canvas');
   const strings=root.querySelectorAll('.nd-strings span');
+  let notation=null;
   const map=get('.nd-map'), zone=get('.nd-position'), lights=get('.nd-lights');
   const angleButton=get('[data-view3="angle"]'), leftButton=get('[data-view3="left"]');
   const hint=glide ? 'Tocá o deslizá sobre las notas. Arrastrá el fondo para girar.' : 'Arrastrá para girar.';
@@ -147,6 +148,10 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
       visible.find(p=>state.guide.includes(p.index))?.index ??
       visible.find(p=>p.role!=='quiet')?.index ?? visible[0].index);
     const glow=plotted.filter(p=>state.active.includes(p.index)||state.guide.includes(p.index));
+    if(notation!==prefs.notation){
+      notation=prefs.notation;
+      strings.forEach((tag,i)=>tag.querySelector('i').textContent=noteName(PREF[OPEN_PC[i+1]],notation));
+    }
     strings.forEach((tag,i)=>{
       const [x,y]=viewRange.stringLabel(i+1);
       tag.style.left=x+'px';tag.style.top=clamp(y,11,viewRange.h-11)+'px';
@@ -157,7 +162,7 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
     map.classList.toggle('is-left',left);
     const movable=!!onFret||wide();
     map.classList.toggle('can-move',movable);
-    map.tabIndex=movable ? 0 : -1;
+    if(movable)map.tabIndex=0;else map.removeAttribute('tabindex');
     map.setAttribute('aria-hidden',String(!movable));
     if(movable){
       map.setAttribute('role','slider');
@@ -263,6 +268,7 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
     rotate(down.angle+dy/165,down.turn+dx*(left?-1:1)/Math.max(266,plane.clientWidth*.65));
   };
   plane.onpointerup=plane.onpointercancel=plane.onlostpointercapture=e=>{
+    if(e.type==='lostpointercapture' && e.target!==plane)return;
     if(down?.id!==e.pointerId)return;
     if(down.playing && e.type==='pointerup' && e.pointerType==='mouse')pointCursor(down.index,true);
     down=null;
@@ -320,6 +326,7 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
     seek(f-mapFinger.offset,mapFinger.bounds);
   };
   map.onpointerup=map.onpointercancel=map.onlostpointercapture=e=>{
+    if(e.type==='lostpointercapture' && e.target!==map)return;
     if(mapFinger?.id!==e.pointerId)return;
     mapFinger=null;
     map.classList.remove('dragging');

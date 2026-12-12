@@ -152,7 +152,7 @@ export function openExplorer({tonic=9, scale='penta-menor', start=5}={}) {
   dialog.onclick = e => { if (outside && e.target === dialog) close(); };
   dialog.onkeydown = e => {
     e.stopPropagation();
-    if (selected < 0 && e.key === 'Tab') field.textContent = 'Flechas para tocar · 1 a 6 para las cuerdas';
+    if (selected < 0 && e.key === 'Tab') field.textContent = 'Tocá con flechas o teclas del 1 al 6';
     if (e.defaultPrevented || e.target.closest('select') || e.ctrlKey || e.altKey || e.metaKey) return;
     if (/^[1-6]$/.test(e.key)) {
       e.preventDefault();

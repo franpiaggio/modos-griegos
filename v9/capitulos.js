@@ -42,7 +42,7 @@ export function route(sub) {
   const [id, mode, view] = current.split('/');
   const c = chapterById(id);
   if (!c || mode==='hoja' || mode==='desafio') { leave(); window.scrollTo(0,0); }
-  if (!c) { dispose = showHome(root); return; }
+  if (!c) { wide=false; dispose = showHome(root); return; }
   document.title = key(c) + ' · Pilares';
   if (mode === 'hoja' && view) return renderHoja(root, view);
   if (mode === 'desafio' && c.challenge) return renderChallenge(c);
@@ -65,7 +65,7 @@ function rail(c, i) {
   const links = [...lessons[c.id].map(x=>x[0]),endLabel(c)];
   const done = k => k === c.pl.secs.length ? isChapterDone(c.id) : readState(c,k);
   return `<aside class="lesson-nav">
-    <a href="#/capitulos" class="all-steps">${ICON.back} Programa</a>
+    <a href="#/capitulos" class="all-steps">${ICON.back} Programa${i<c.pl.secs.length?`<span class="compact-position">Lección ${i+1} de ${c.pl.secs.length}</span>`:''}</a>
     <label class="choose-pillar">${cover(c.n)}<span>${esc(key(c))}</span>${ICON.next}
       <select data-switch aria-label="Cambiar de pilar">${CHAPTERS.map(x=>`<option value="#/capitulos/${x.id}"${x===c?' selected':''}>${esc(key(x))}</option>`).join('')}</select>
     </label>
@@ -76,6 +76,19 @@ function rail(c, i) {
 
 const expandView = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>';
 const shrinkView = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h6V4m4 0v6h6m0 4h-6v6m-4 0v-6H4"/></svg>';
+function mobilePicker(c,i) {
+  const label = c.id==='final' ? 'Proyecto final' : 'Pilar '+c.n;
+  const count=c.pl.secs.length;
+  return `<label class="mobile-picker">
+    <span>${label} · ${i===count?endLabel(c):(i+1)+' de '+count}</span>${ICON.next}
+    <span class="picker-done" role="img" aria-label="Práctica hecha" ${readState(c,i)?'':'hidden'}>${icon('check')}</span>
+    <select data-switch aria-label="Cambiar de pilar o lección">${CHAPTERS.map(ch=>{
+      const names=[...lessons[ch.id].map(a=>a[0]),endLabel(ch)];
+      return `<optgroup label="${esc(key(ch))}">${names.map((t,k)=>
+        `<option value="${sectionURL(ch,k)}"${ch===c&&k===i?' selected':''}>${k+1}. ${esc(t)}</option>`).join('')}</optgroup>`;
+    }).join('')}</select>
+  </label>`;
+}
 function renderLesson(c, i, go) {
   const s = c.pl.secs[i];
   const len = c.pl.secs.length;
@@ -93,6 +106,7 @@ function renderLesson(c, i, go) {
     <div class="lesson-main">
       <header class="lesson-head">
         <div class="lesson-toolbar">
+         ${mobilePicker(c,i)}
          <div class="lesson-at">${end?esc(key(c)):'Lección '+(i+1)+' de '+len}
           ${end?'':`<span class="lesson-done" ${completed?'':'hidden'}>${icon('check')} Práctica hecha</span>`}</div>
          ${end?'':`<div class="lesson-tools">
@@ -101,8 +115,11 @@ function renderLesson(c, i, go) {
            <a href="${forward}" title="${esc(label)}" aria-label="${esc(label)}">${ICON.next}</a>
          </div>`}
         </div>
-        <h1>${esc(title)}</h1>
-        <p>${esc(summary)}</p>
+        <div class="lesson-name">
+          <h1>${esc(title)}</h1>
+          ${end?'':`<button data-about aria-label="Ver consigna de la lección" aria-controls="lesson-summary" aria-expanded="false" title="Consigna de la lección"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.7v.2"/></svg></button>`}
+        </div>
+        <p id="lesson-summary">${esc(summary)}</p>
       </header>
       ${end ? closeHtml(c) : `
       <nav class="lesson-tabs" aria-label="Contenido de la lección">
@@ -120,6 +137,13 @@ function renderLesson(c, i, go) {
   if (end) return;
   const lab = page.querySelector('.guided');
   const article = page.querySelector('.reading');
+  const about=page.querySelector('[data-about]');
+  about.onclick=()=>{
+    const open=about.getAttribute('aria-expanded')!=='true';
+    about.setAttribute('aria-expanded',String(open));
+    about.setAttribute('aria-label',(open?'Ocultar':'Ver')+' consigna de la lección');
+    page.classList.toggle('show-about',open);
+  };
   const expand=page.querySelector('[data-wide]');
   function showWide(value,scroll=true) {
     wide=value;
@@ -158,6 +182,7 @@ function renderLesson(c, i, go) {
         const node = page.querySelector(`[data-link="${i}"] span`);
         node.classList.add('passed'); node.innerHTML = icon('check');
         page.querySelector('.lesson-done').hidden = false;
+        page.querySelector('.picker-done').hidden = false;
       });
     } else {
       dispose?.pause?.();

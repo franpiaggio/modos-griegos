@@ -34,6 +34,7 @@ export function instrument() {
       <feTurbulence type="fractalNoise" seed="31" baseFrequency=".68" numOctaves="3"/>
       <feColorMatrix type="matrix" values="0 0 0 0 .08 0 0 0 0 .06 0 0 0 0 .04 0 0 0 10 -5.35"/>
     </filter>
+    <clipPath id="disc-edge"><circle cx="414" cy="258" r="211"/></clipPath>
     <clipPath id="board"><path d="${stock}"/></clipPath>
     <g id="peg">
       <g transform="rotate(18)">
@@ -56,7 +57,7 @@ export function instrument() {
   </defs>
   <g pointer-events="none">
     <circle cx="414" cy="258" r="211" fill="#ff5c21"/>
-    <circle cx="414" cy="258" r="211" filter="url(#speckle)" opacity=".33"/>
+    <circle cx="414" cy="258" r="211" clip-path="url(#disc-edge)" filter="url(#speckle)" opacity=".33"/>
     <g fill="none" stroke="#f2d3aa">
       ${draw(6,i=>`<circle cx="414" cy="258" r="${219+i*6}" stroke-width="${i===1?1.25:.85}" opacity="${.56-i*.075}" stroke-dasharray="${252+i*9} ${25+i*36} 420 50" transform="rotate(${-35+i*7} 414 258)"/>`)}
     </g>

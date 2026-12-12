@@ -291,7 +291,7 @@ function pickVariant(e) {
   if (lockToast(b.dataset.t)) return;
   const group = b.closest('.variants');
   changeSelection({ type: b.dataset.t });
-  if (group && document.activeElement !== $('pickBtn')) group.querySelector('.on')?.focus({ preventScroll: true });
+  if (group) group.querySelector('.on')?.focus({ preventScroll: true });
 }
 function changeSelection(update) {
   // Al comparar dos tonalidades se conserva la posición y el punto de la frase.
@@ -592,7 +592,8 @@ function closeFocus(fromPop = false) {
   $('focusBody').replaceChildren();
   renderStudio();
   markSelected();
-  returnFocus?.focus({ preventScroll: true });
+  const fallback = state.sheet ? $('paper').querySelector(`.pos[data-i="${state.playPos}"]`) : $('studyExpand');
+  (returnFocus?.isConnected ? returnFocus : fallback)?.focus({ preventScroll: true });
   document.body.style.overflow = '';
   document.body.classList.remove('in-focus');
   if (!fromPop) {
@@ -603,6 +604,7 @@ function closeFocus(fromPop = false) {
 function renderFocus() {
   const i = state.focus;
   const body = $('focusBody');
+  const dotFocused = $('fDots').contains(document.activeElement);
   body.innerHTML = sheetSvg(opts);
   const svg = body.querySelector('svg');
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
@@ -651,6 +653,7 @@ function renderFocus() {
   $('fDots').innerHTML = list.map((x) => `<button data-f="${x}" role="tab" aria-selected="${x === i}" class="${x === i ? 'on' : ''}" aria-label="${x === 'neck' ? 'Mástil completo' : 'Posición ' + (x + 1)}">${x === 'neck' ? 'M' : x + 1}</button>`).join('');
   $('fPrev').disabled = list.indexOf(i) === 0;
   $('fNext').disabled = list.indexOf(i) === list.length - 1;
+  if (dotFocused) $('fDots').querySelector('.on')?.focus({ preventScroll: true });
 }
 function stepFocus(d) {
   const list = focusList();
@@ -825,7 +828,7 @@ function flash(key, all = false) {
   });
 }
 function startPlay(from = cursor) {
-  if (!phrase.length || stageLocked) return;
+  if (!phrase.length || stageLocked || document.body.dataset.sec !== 'info') return;
   const token = ++playToken;
   playing = true;
   cursor = from;
@@ -1023,9 +1026,9 @@ function onKey(e) {
     else if (state.focus !== null) { stopPlay(); closeFocus(); }
     return;
   }
-  if (tag === 'SELECT' || tag === 'INPUT') return;
+  if (tag === 'SELECT' || (tag === 'INPUT' && (e.target !== $('pSeek') || e.key !== ' '))) return;
   if (openPop || stageLocked) return;
-  if (e.key === ' ' && tag !== 'BUTTON') { e.preventDefault(); togglePlay(); }
+  if (e.key === ' ' && tag !== 'BUTTON') { e.preventDefault(); if (!e.repeat) togglePlay(); }
   else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
     e.preventDefault();
     const d = e.key === 'ArrowRight' ? 1 : -1;
