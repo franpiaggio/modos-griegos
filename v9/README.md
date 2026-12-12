@@ -1,0 +1,35 @@
+# Pilares · v9 · Astra 6.3
+
+[Abrir la versión 9](https://franpiaggio.github.io/modos-griegos/v9/)
+
+El recorrido sigue el programa de Sebastián «Teté» Gallardo. Las 37 lecciones abren en una práctica guiada. Se puede consultar el texto original en **Apuntes** y volver a la misma ronda. **Actividades** agrupa las consignas y hojas de la lección cuando las hay.
+
+La práctica sobre el diapasón compara la cuerda y el traste. En las tablaturas y la improvisación, quien toca la guitarra confirma si pudo seguir el ejercicio. La aplicación no usa el micrófono. Completar prácticas y aprobar un pilar se registran por separado. Los desafíos se aprueban con 80 %. El pilar de técnica y el proyecto final se completan con sus tareas.
+
+## Uso local
+
+Desde la raíz del repositorio, iniciá un servidor local y abrí [Pilares](http://localhost:8080/v9/).
+
+```sh
+python3 -m http.server 8080 --bind 127.0.0.1
+```
+
+La versión modular reutiliza las muestras de `v8/samples/`. Los originales de `v8/material/` se consultan en localhost y quedan fuera de Git. Cada navegador y origen guarda el progreso bajo `v9-astra-6.3.`. Si el navegador restringe el almacenamiento, el estado dura hasta recargar la página.
+
+## Archivo autónomo
+
+Con Node.js 22.7 o posterior y esbuild disponible en el PATH o en la variable ESBUILD_BINARY_PATH, ejecutá desde la raíz del repositorio lo siguiente.
+
+```sh
+node v9/portable.mjs ../Pilares-astra-6.3.html
+node v9/verificar.mjs ../Pilares-astra-6.3.html
+```
+
+El HTML se abre con doble clic. Incluye las transcripciones de las 66 hojas y las 80 muestras de guitarra de MusyngKite vía [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) bajo [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Usa fuentes del sistema y piano sintetizado. Los enlaces externos requieren conexión. Los PDF originales se conservan en la versión modular local.
+
+## Mantenimiento
+
+- `pilares.js`, `hojas.js` y `figuras.js` contienen el programa, las transcripciones y las digitaciones.
+- `lecciones.js` define los títulos y objetivos compartidos por la portada, la navegación y la búsqueda.
+- `capitulos.js` organiza cada lección. `taller.js` genera las rondas del diapasón. `laboratorio.js` controla el círculo de quintas, las tablaturas y las bases.
+- `node v9/verificar.mjs` comprueba sin navegador la correspondencia de lecciones, digitaciones, rondas y materiales. Si se incluye la ruta del HTML, comprueba también las muestras integradas.

@@ -1,0 +1,17 @@
+/* Desafíos y modo de práctica a distancia. */
+.cap-chal .primary { text-decoration: none; }
+.cap-res { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--soft); line-height: 1.5; }
+.cap-res > div { display: flex; flex-direction: column; gap: 2px; }
+.cap-res.ok { background: #e7f4ec; color: #17452b; }
+.cap-res .ico { width: 22px; height: 22px; margin-top: 1px; }
+.cap-res a { color: inherit; font-weight: 600; }
+.cap-new { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cap-new li { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 12px; background: #fdf1dc; color: #5c3800; }
+.cap-new li > span { display: flex; flex-direction: column; }
+.cap-new small { color: var(--muted); }
+.vi-guide .fn-key > span { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.hand-btn { display:inline-flex; align-items:center; width:auto!important; }
+body.hands #v-capitulos:not(:has(.dashboard)), body.hands #v-teoria, body.hands #v-tecnica {zoom:1.18}
+@media(max-width:800px) {
+  body.hands #v-capitulos:not(:has(.dashboard)), body.hands #v-teoria, body.hands #v-tecnica {zoom:1.07}
+}

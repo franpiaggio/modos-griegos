@@ -1,0 +1,108 @@
+/* Talleres gráficos. La notación va en botones HTML sobre las cuerdas SVG. */
+.wk {
+  --wk-a:var(--accent,#ff763d);
+  --wk-green:#95dbb0;
+  --wk-dim:#b5b5bd;
+  color:#f6f5f2; font:400 15px/1.5 var(--ui,system-ui);
+  container-type:inline-size; scroll-margin-top:calc(var(--top-h,72px) + 58px);
+  max-width:810px; margin-inline:auto;
+}
+.wk :is(button, li, p, h3) { margin:0; letter-spacing:normal; }
+.wk .wk-head,.wk .wk-bar,.wk .wk-key,.wk .wk-response,.wk .wk-buttons {
+  display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+}
+.wk .wk-head { justify-content:space-between; gap:4px 8px; }
+.wk .wk-head h3 { font:700 21px/1.25 var(--ui,system-ui); letter-spacing:-.03em; color:#f6f5f2; text-transform:none; }
+.wk .wk-head>span { color:var(--wk-a); font-size:13px; font-weight:650; }
+.wk .wk-goal { color:#d4d4d6; margin:7px 0 16px; font:inherit; }
+.wk button {
+  background:#292a2f; border:1px solid #3c3d43; border-radius:9px; padding:0 13px;
+  display:inline-flex; gap:6px; min-height:39px; align-items:center; justify-content:center;
+  color:inherit; font:600 13px/1.15 var(--ui,system-ui); cursor:pointer; touch-action:manipulation;
+  transition:background .15s,border-color .15s;
+}
+.wk button:focus-visible { outline:2px solid #ffbb94; outline-offset:2px; }
+.wk button svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.75; }
+.wk button svg.fill { fill:currentColor; stroke:none; }
+.wk button[data-act="listen"],.wk button[data-act="next"] { background:var(--wk-a); border-color:transparent; color:#1a1310; }
+.wk button[data-act="hint"] { margin-left:auto; }
+.wk button[data-act="hint"][aria-pressed="true"] { color:#ffad82; border-color:#925536; background:#3c291f; }
+.wk .wk-path { padding:0; list-style:none; display:flex; gap:5px; align-items:stretch; margin:18px 0 0; flex-wrap:wrap; }
+.wk .wk-path li {
+  flex:1; min-width:30px; max-width:68px; padding:7px 3px; line-height:1.2;
+  font-size:14px; font-variant-numeric:tabular-nums; text-align:center;
+  color:#c7c7cd; background:#252629; border:1px solid transparent; border-radius:6px;
+}
+.wk .wk-path li small { display:block; margin-top:3px; }
+.wk .wk-path li.is-goal { color:#ffac84; background:#37241e; border-color:var(--wk-a); }
+.wk .wk-path li.is-hit { background:#1b372e; color:var(--wk-green); }
+.wk .wk-path li.is-sounding { color:#101112; background:#ffe2bc; }
+.wk .wk-extra { color:var(--wk-dim); font-size:12px; margin-top:5px; }
+.wk .wk-neck {
+  position:relative; margin:15px 2px 29px 23px; background:#141518; border-radius:4px;
+  height:clamp(226px,41cqi,256px); user-select:none;
+}
+.wk .wk-neck>svg { display:block; overflow:visible; }
+.wk .wk-trace { pointer-events:none; stroke-width:3; stroke-linecap:round; }
+.wk .wk-trace .is-hit { stroke:var(--wk-green); }
+.wk .wk-trace .is-guided { stroke:var(--wk-a); stroke-dasharray:2 6; }
+.wk .wk-trace .is-sounding { stroke:#ffe6b6; }
+.wk .wk-strings span,.wk .wk-frets span {
+  position:absolute; font-size:12px; font-weight:550; color:var(--wk-dim); font-variant-numeric:tabular-nums;
+}
+.wk .wk-strings span { left:-17px; transform:translateY(-50%); }
+.wk .wk-frets span { top:calc(100% + 3px); transform:translateX(-50%); }
+.wk .wk-point {
+  position:absolute; transform:translate(-50%,-50%); min-height:0; padding:0;
+  background:none; border:none; width:clamp(36px,7cqi,42px); aspect-ratio:1; border-radius:50%;
+}
+.wk .wk-point span {
+  display:grid; place-items:center; width:85%; aspect-ratio:1; border-radius:50%; font-size:13px;
+  font-weight:700; color:#1b1b1c; background:#dddcd6; box-shadow:0 0 0 2px #131417;
+  transition:box-shadow .13s,transform .13s,background .13s;
+}
+.wk .wk-point.root span { background:var(--wk-a); border-radius:7px; }
+.wk .wk-point.color span { background:#9dcafe; }
+.wk .wk-point.is-hit span { background:var(--wk-green); }
+.wk .wk-point.is-guided span { box-shadow:0 0 0 2px #101013,0 0 0 4px var(--wk-a),0 0 22px #ff773852; }
+.wk .wk-point.is-miss span { background:#ff9a9c; }
+.wk .wk-point.is-sounding span { background:#fff3d4; box-shadow:0 0 0 2px #111, 0 0 0 4px #fff3d4; transform:scale(1.05); }
+.wk .wk-point:active span { transform:scale(.9); }
+.wk .wk-key { gap:5px 14px; color:var(--wk-dim); font-size:12px; }
+.wk .wk-key>span { display:inline-flex; align-items:center; gap:6px; }
+.wk .wk-key i { display:block; width:10px; height:10px; border-radius:2px; background:var(--wk-a); }
+.wk .wk-key>span+span i { background:#9dcafe; border-radius:50%; }
+.wk .wk-key>div { display:flex; margin-left:auto; gap:2px; }
+.wk .wk-key button { padding:0 8px; min-height:33px; border:none; font-size:12px; background:transparent; border-radius:6px; }
+.wk .wk-key button[aria-pressed="true"] { background:#34353a; color:#f6f5f2; }
+.wk .wk-response { padding-top:13px; border-top:1px solid #34353a; margin-top:13px; min-height:57px; }
+.wk .wk-response>div:first-child { flex:1 1 225px; }
+.wk .wk-response b,.wk .wk-response span { display:block; }
+.wk .wk-meter { font-size:12px; color:var(--wk-dim); }
+.wk .wk-meter.is-done { color:var(--wk-green); }
+.wk .wk-feedback { font-size:14px; line-height:1.4; margin-top:3px; }
+.wk .wk-feedback.is-error { color:#ffb4af; }
+.wk [hidden] { display:none !important; }
+@media(hover:hover){
+  .wk .wk-point:hover span { transform:scale(1.08); }
+  .wk button:not(.wk-point):hover { filter:brightness(1.15); }
+}
+@container (max-width:440px) {
+  .wk .wk-bar { gap:6px; }
+  .wk .wk-bar button { min-height:40px; font-size:12px; gap:3px; padding:0 8px; }
+  .wk .wk-bar button svg { width:15px; height:15px; }
+  .wk .wk-head h3 { font-size:19px; }
+  .wk .wk-key>div { margin-left:0; }
+  .wk .wk-path li { font-size:13px; }
+  .wk .wk-point span { font-size:12px; }
+  .wk .wk-buttons { margin-left:auto; }
+}
+@container (max-width:290px) {
+  .wk .wk-neck { margin-left:17px; }
+  .wk .wk-point { width:32px; }
+  .wk .wk-point span { font-size:11px; }
+  .wk .wk-bar button svg { display:none; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .wk button,.wk .wk-point span { transition:none; }
+}
