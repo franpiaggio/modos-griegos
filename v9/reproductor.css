@@ -1,5 +1,6 @@
 /* El tempo y las dos formas de repetir siempre acompañan al cursor. */
 .hj-panel, .hj-setup { container-type:inline-size }
+.hj-panel {container-name:tab-panel}
 .hj-panel .hj-ctl, .hj-track {
   display:flex; align-items:center; flex-wrap:nowrap; gap:8px;
   font-variant-numeric:tabular-nums;
@@ -160,15 +161,14 @@
 .hj-work .finger-guide .finger-art {align-self:center}
 .hj-work .finger-guide .finger-inner {gap:clamp(7px,4cqi,16px);padding:5px 9px}
 .hj-work .finger-guide .finger-copy {margin:4px 0}
-.hj-work .finger-art .palm > g:first-of-type path[data-pad]:not(.on) {fill:none}
-@container (min-width:600px) {
+@container tab-panel (min-width:600px) {
   .hj-work:has(.finger-guide:not([hidden])):has(.hj-boards:not([hidden])) {
     display:grid;grid-template-columns:clamp(252px,35%,328px) minmax(0,1fr);gap:9px;align-items:stretch
   }
   .hj-work:has(.finger-guide:not([hidden])) .hj-neck {height:calc(100% - 6px);display:flex;align-items:center;justify-content:safe center}
   .hj-work:has(.finger-guide:not([hidden])) .hj-neck svg {flex:none}
   .hj-work .finger-guide .finger-art {max-width:49%;width:150px;height:168px}
-  .hj-work .finger-guide .finger-copy {min-width:44%}
+  .hj-work .finger-guide .finger-copy {min-width:44%;flex:1}
   .hj-work .finger-guide:has(.chord) .finger-art {max-width:38%;height:125px}
   .hj-work .finger-guide .finger-caption {text-wrap:balance}
   .hj-work .finger-guide .finger-kicker {font-size:12px}
@@ -230,8 +230,12 @@
 @media(max-height:690px) {
   .hj-player .hj-panel:has(.finger-guide:not([hidden])):has(.neck-scene:not([hidden])) {position:static}
 }
-@container(max-width:599px) {
-  .hj-player .hj-panel:has(.finger-guide:not([hidden])):has(.hj-boards:not([hidden])) {position:static}
+@media(max-height:785px) {
+  @container(max-width:599px) {
+    .hj-player .hj-panel:has(.finger-guide:not([hidden])):has(.hj-boards:not([hidden])) {position:static}
+  }
+}
+@container tab-panel (max-width:599px) {
   .hj-work .finger-guide .finger-art {height:108px;width:94px}
   .hj-work .finger-guide .finger-inner {padding-block:2px}
 }
@@ -253,3 +257,7 @@
 #v-tecnica .hj-player .hj-subs button {min-height:31px;color:var(--muted)}
 #v-tecnica .hj-player .hj-subs button[aria-pressed=true] {color:var(--ink)}
 .hj-player .hj-opts [data-hj-click]:disabled {opacity:.74;cursor:default}
+
+/* Las frases cortas de ocho pasos caben enteras. Ambas líneas comparten ancho. */
+[data-guided-tab] .hj-tab svg {margin-inline:auto;width:clamp(var(--w),100%,calc(var(--w) * 1.33))}
+[data-guided-tab] .hj-rows {gap:0}

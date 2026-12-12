@@ -619,6 +619,20 @@ function mount(box,m,options={}) {
       if (x < 0 || x > tab.clientWidth - 35) tab.scrollLeft += x - tab.clientWidth / 3;
     }
   }
+  // Al iniciar una frase corta, encuadrar la tab y el transporte una
+  // sola vez. No mover la página durante el bucle ni al probar un dedo.
+  function fitPhrase(){
+    if(!inline || !c.pin || !window.innerHeight || !window.scrollBy) return;
+    const panel=box.querySelector('.hj-panel'), row=cur.elements[0];
+    if(!row || row.closest('[hidden]'))return;
+    const top=(document.querySelector('header.top,.top')?.getBoundingClientRect().bottom||0)+6;
+    const bottom=window.innerHeight-(document.querySelector('nav.tabs')?.offsetHeight||0)*
+      (window.matchMedia?.('(max-width:760px)').matches?1:0)-12;
+    const controls=panel.getBoundingClientRect(), tab=row.getBoundingClientRect();
+    if(tab.bottom<=bottom && controls.top>=top-6) return;
+    const by=Math.min(controls.top-top,tab.bottom-bottom);
+    if(Math.abs(by)>6)window.scrollBy({top:by,behavior:calm()?'auto':'smooth'});
+  }
   function setRow(r, scroll) {
     cur.elements[cur.r]?.classList.remove('cur');
     cur.r = r;
@@ -629,7 +643,8 @@ function mount(box,m,options={}) {
       const { top, bottom } = el.getBoundingClientRect();
       const style = window.getComputedStyle?.(panel);
       const minTop = style?.position === 'sticky' ? (parseFloat(style.top) || 0) + panel.offsetHeight + 8 : 100;
-      if (top < minTop || bottom > window.innerHeight - 8) window.scrollBy({ top: top - minTop, behavior: calm() ? 'auto' : 'smooth' });
+      const floor=window.innerHeight-(window.matchMedia?.('(max-width:760px)').matches ? 74 : 8);
+      if (top < minTop || bottom > floor) window.scrollBy({ top: top - minTop, behavior: calm() ? 'auto' : 'smooth' });
     }
   }
   function inRange(index) {
@@ -738,6 +753,7 @@ function mount(box,m,options={}) {
   function start(index,carry=null){
     if(dead)return;
     pauseSheet(); claim();
+    fitPhrase();
     const {seq,vis}=cur;
     const ctx=audio.getCtx();
     audio.preload();
