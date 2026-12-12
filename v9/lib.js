@@ -791,9 +791,9 @@ function renderPhrase() {
   if (cursor >= phrase.length) cursor = 0;
   syncTransport();
 }
-function syncTransport() {
+function syncTransport(attack=false) {
   if (!phrase.length) return;
-  if (!state.sheet && state.focus === null) studyHand?.show(cursor);
+  if (!state.sheet && state.focus === null) studyHand?.show(cursor,attack);
   const n = cursor + 1;
   $('pSeek').value = n;
   $('pSeek').setAttribute('aria-valuetext', `${n} de ${phrase.length}, ${noteInfo(phrase[cursor].key).name}`);
@@ -855,11 +855,14 @@ function startPlay(from = cursor) {
   const notes = phrase.map((n, i) => ({ midi: n.midi, key: i }));
   audio.play(notes, {
     bpm: () => state.bpm, loop: () => state.loop, startIndex: from,
+    onPrepare: (i,ms) => {
+      if(token===playToken&&!state.sheet&&state.focus===null)studyHand?.prepare(i,ms);
+    },
     onNote: i => {
       if (token !== playToken || i === null) return;
       cursor = i;
       flash(phrase[i].key);
-      syncTransport();
+      syncTransport(true);
     },
     onEnd: () => {
       if (token !== playToken) return;
@@ -871,6 +874,7 @@ function startPlay(from = cursor) {
   });
 }
 function pausePlay() {
+  studyHand?.cancel();
   playToken++;
   audio.stop();
   playing = false;

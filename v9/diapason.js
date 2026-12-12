@@ -208,8 +208,12 @@ export function drawFrets(ctx,g,light,overlay=false){
 
 // Superficie de contacto de cada cuerda. La mano y los controles táctiles usan
 // exactamente los mismos puntos y la misma transformación de cámara.
-export function contact(s,f) {
-  const x=center(f),y=string(s,x);
+export function contact(s,f,offset=0) {
+  // La yema pisa detrás del metal. Conservar margen para el calibre y
+  // para escalonar dos dedos que comparten el mismo traste.
+  const x=f>0 ? clamp(fret(f)-Math.min(8,(fret(f)-fret(f-1))*.36)+offset,
+    fret(f-1)+3,fret(f)-3) : center(f);
+  const y=string(s,x);
   return [x,y,top(y)+action(x)+gauges[s-1]*.5];
 }
 export function handGeometry({width:w,height:h,low,high,angle=.51,turn=-.17,left=false,front=false}){
@@ -219,7 +223,8 @@ export function handGeometry({width:w,height:h,low,high,angle=.51,turn=-.17,left
   turn=clamp(turn,-cap,cap);
   const ct=Math.cos(turn),st=Math.sin(turn),ca=Math.cos(angle),sa=Math.sin(angle);
   const sg=front?-1:1,sw=mirror?-1:1;
-  const sx=Math.min((w-46)/(b-a),h/102), sy=Math.min(sx*1.15,h/(edge(mid)*2+60));
+  const sx=Math.min((w-46)/(b-a),h/102);
+  const sy=Math.min(Math.max(sx*1.15,Math.min(sx*1.38,2.42)),h/(edge(mid)*2+52));
   const limit=Math.max(edge(a),edge(b))*ca+Math.abs(st*sa)*(b-a)*.5+sa*8;
   const centerX=w/2+sw*(w<400?7:11),centerY=h*.5+sg*(h*.5-limit*sy-21);
   const proj=(x,y,z=top(y))=>{

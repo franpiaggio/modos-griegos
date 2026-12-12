@@ -142,11 +142,15 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
       const item=markers[k], {button,tag}=item;
       const on=state.active.includes(p.index), guide=state.guide.includes(p.index);
       const contact=lens.event?.notes.find(n=>n.s===p.s&&n.f===p.f);
-      const text=contact?String(contact.d||0):String(p.label||p.name||'');
+      const plan=lens.event?.plan;
+      const resting=plan?.supports.find(n=>n.s===p.s&&n.f===p.f&&
+        !plan.played.some(q=>q.d===n.d)&&!plan.supports.some(q=>q.d===n.d&&q.s>n.s));
+      const text=contact?String(contact.d||0):resting?String(resting.d):String(p.label||p.name||'');
       if(tag.textContent!==text)tag.textContent=text;
-      const classes=['nd-spot',contact?'touching':'',p.role||'normal',on?'sounding':'',state.hit.includes(p.index)?'played':'',
+      const classes=['nd-spot',contact?'touching':resting?'resting':'',p.role||'normal',on?'sounding':'',state.hit.includes(p.index)?'played':'',
          guide?'guided':'',state.miss.includes(p.index)?'miss':'',p.shape==='sq'?'square':''].join(' ');
-      if(button.className!==classes)button.className=classes;
+      const style=classes+(item.size<18?' tight':'');
+      if(button.className!==style)button.className=style;
       // Tocar una nota no recalcula las dimensiones de todo el instrumento.
       if(item.p===p && item.layout===viewRange)return;
       const [x,y]=viewRange.point(p.s,p.f);
@@ -154,11 +158,13 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
       const size=Math.hypot(nx-x,ny-y);
       const cell=viewRange.sx*(fret(p.f)-fret(p.f-1));
       Object.assign(item,{p,x,y,size,cell,layout:viewRange});
-      const dia=clamp(Math.min(size*.86,cell*.81),15,compact?25:34);
+      const dia=lens.event?clamp(Math.min(size-3,cell*.76),10,compact?21:26):
+        clamp(Math.min(size*.86,cell*.81),15,compact?25:34);
       const label=String(p.label || p.name || '');
       button.style.left=x+'px';button.style.top=y+'px';
       button.style.setProperty('--d',dia+'px');
       button.style.setProperty('--tap',clamp(size*.98,dia,42)+'px');
+      button.classList.toggle('tight',size<18);
       button.style.setProperty('--tap-x',clamp(cell*.89,dia,glide?54:42)+'px');
       button.style.setProperty('--fs',clamp(dia*(label.length>3 ? .32 : label.length>2 ? .405 : .49),9,14)+'px');
       const desc=(p.name||label)+' · '+p.s+'.ª cuerda · '+(p.f?'traste '+p.f:'al aire');
@@ -210,9 +216,14 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
     const light=document.documentElement.dataset.theme==='light';
     const ratio=Math.min(2.5,window.devicePixelRatio||1);
     const hand=!!lens.event;
-    const targets=hand ? plotted.filter(p=>lens.event.notes.some(n=>n.f===p.f&&n.s===p.s)).map(p=>p.index) : [];
+    const contacts=hand ? lens.event.notes.concat(lens.event.plan?.supports||[]) : [];
+    const targets=hand ? plotted.filter(p=>contacts.some(n=>n.f===p.f&&n.s===p.s)).map(p=>p.index) : [];
     const indices=targets.length?targets:state.active.length?state.active:state.guide;
     const n=windowFor(plotted,manual ? [] : indices,current,viewLimit());
+    // Si no hay cuerdas al aire, dedicar esa columna al meñique.
+    if(hand&&!manual&&n.low===0&&plotted.length&&plotted.every(p=>p.f>0)){
+      n.low=1;n.high++;
+    }
     current=n;
     const key=[width,height,ratio,n.low,n.high,view.angle,view.turn,view.front,view.rays,left,light,hand].join('|');
     const moved=key!==lastKey;
@@ -451,11 +462,11 @@ export function attachNeck({button,flat,scope,points,onPick,onFret,compact=false
       Object.assign(data,update);
       scene?.set(update);
     },
-    hand(value,exit){
+    hand(value,exit,lead){
       exitHand=value?exit:null;
       if(value&&!scene)change(true);
       if(!scene)return !value;
-      return scene.hand(value);
+      return scene.hand(value,lead);
     },
     refresh(){scene?.refresh();},
     destroy(){

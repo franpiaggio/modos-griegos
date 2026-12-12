@@ -17,15 +17,26 @@ body button.hand-toggle[data-hand][aria-pressed=true],body button.hand-toggle[da
 .with-hand .nd-surface {height:clamp(244px,44cqi,344px)}
 .with-hand.neck-compact .nd-surface {height:clamp(224px,41cqi,min(44dvh,323px))}
 .nd-guitar{display:block;width:100%;height:clamp(112px,30cqi,216px);cursor:pointer;margin:0 0 6px;border-radius:11px}
-.with-hand .nd-spot:not(.touching,.miss,.guided,.played,:focus-visible,:hover) span {
+.with-hand .nd-spot:not(.touching,.resting,.miss,.guided,.played,:focus-visible,:hover) span {
   opacity:.79;box-shadow:0 0 0 1.5px #231912a6;
 }
-body .neck-scene.with-hand .nd-surface .nd-spot.touching,
+body .neck-scene.with-hand .nd-surface .nd-spot:is(.touching,.resting),
 body .neck-scene.with-hand .nd-surface .nd-spot:is(:hover,:focus-visible){z-index:4}
 body .neck-scene.with-hand .nd-surface .nd-spot.touching span{
   color:#210e06;background:#ff9a5f;box-shadow:0 0 0 2px #271109,0 0 0 3.5px #ffb07e;
-  min-width:17px;min-height:17px;font-size:max(var(--fs),11px);border-radius:50%;transform:none;opacity:1
+  min-width:0;min-height:0;font-size:max(var(--fs),10px);border-radius:50%;transform:none;opacity:1
 }
+body .neck-scene.with-hand .nd-surface .nd-spot.resting span{
+  background:#153536;color:#c4fff2;box-shadow:0 0 0 1.5px #9aeadb;
+  border-radius:50%;opacity:1;transform:scale(.88)
+}
+body .neck-scene.with-hand .nd-surface .nd-spot.tight.touching span{
+  box-shadow:0 0 0 1px #271109,0 0 0 2px #ffb07e
+}
+.nd-caption .nd-resting{
+  font:600 11px/1.25 var(--ui);color:#85dacb;margin-left:4px;white-space:nowrap;
+}
+[data-theme=light] .nd-caption .nd-resting {color:#075e57}
 .nd-caption{display:flex;gap:5px;align-items:center;font:550 13px/1.35 var(--ui);color:var(--ink);font-variant-numeric:tabular-nums;flex-wrap:wrap;text-align:left}
 .nd-caption b{display:inline-grid;place-items:center;font:700 13px/1 var(--ui);width:22px;height:22px;background:#ff9a5f;color:#241509;border-radius:50%}
 .nd-caption small {color:var(--muted);font:500 11px/1.3 var(--ui);margin-left:3px}
@@ -74,6 +85,6 @@ body .neck-scene .nd-controls .hand-toggle[data-hand]{flex:none;min-height:36px}
   }
   .hj-panel:has(.nd-guitar:not([hidden])) .nd-guitar{height:clamp(105px,17dvh,180px)}
 }
-.hj-panel .neck-scene.with-hand .nd-spot:not(.touching,:hover,:focus-visible,.guided,.miss) span{
+.hj-panel .neck-scene.with-hand .nd-spot:not(.touching,.resting,:hover,:focus-visible,.guided,.miss) span{
   opacity:.56
 }

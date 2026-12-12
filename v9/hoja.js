@@ -456,6 +456,7 @@ function mount(box,m,options={}) {
     if (!cur)return;
     if(cur.timer && mode==='alternar') phase.textContent='En pausa · Seguí desde el mismo paso.';
     clearInterval(cur.timer);
+    cur.hand?.cancel();
     cur.timer = null;
     cur.srcs.forEach((s) => { try { s.stop(); } catch {} });
     cur.srcs.clear();
@@ -668,11 +669,11 @@ function mount(box,m,options={}) {
   function inRange(index) {
     return !cur.range || index >= cur.range.a && index <= cur.range.b;
   }
-  function updatePosition(index) {
+  function updatePosition(index,attack=false) {
     const { seek, seq, range } = cur;
     cur.index = index;
     const notes = seq[index].e.notes;
-    cur.hand.show(index);
+    cur.hand.show(index,attack);
     const info = !notes.length ? 'Silencio' : notes.length === 1 ? describe(notes[0]) : notes.map(x => x.f === null ? '×' : noteName(PREF[pcOf(x.s, x.f)], prefs.notation)).join(' · ');
     cur.note.textContent = info;
     cur.note.title = notes.map(describe).join(', ') || 'Silencio';
@@ -682,10 +683,10 @@ function mount(box,m,options={}) {
     const lo = range?.a ?? 0, hi = range?.b ?? seq.length - 1;
     seek.style.setProperty('--at', `${100 * (index - lo) / Math.max(1, hi - lo)}%`);
   }
-  function display(index, follow) {
+  function display(index, follow, attack=false) {
     const n = cur.seq[index];
     if (follow || n.r !== cur.r) setRow(n.r, true);
-    updatePosition(index);
+    updatePosition(index,attack);
     highlight(n);
     drawNeck(n.r, n);
   }
@@ -855,6 +856,11 @@ function mount(box,m,options={}) {
         const beatStep=tick++;
         if(clicks && beatStep%sub===0)sources.push(clickAt(at,beatStep%(4*sub)===0));
         const lap=turn,played=fullTurns,whole=fromTop;
+        // Preparar la postura en la última parte del paso previo. Con seisillos
+        // rápidos nunca invadir dos ataques ni adelantar el cursor de la tab.
+        const prep=cue(at-Math.min(.09,step*.63),()=>{
+          cur.hand.prepare(n.index,(at-ctx.currentTime)*1000);
+        });
         const id=cue(at,()=>{
           if(n.index===begin)cur.cancelRepeat=null;
           const last=lastIndex();
@@ -862,7 +868,7 @@ function mount(box,m,options={}) {
           cur.carry={turn:lap+(n.index===last?1:0),intro:0,fullTurns:played+(n.index===last&&whole?1:0),
             fromTop:n.index===last?!cur.range:whole,tick:beatStep+1,end:n.index===last&&(!alternate||lap%2===1)};
           if(alternate&&(first||n.index===begin))phase.textContent='Vuelta '+(lap+1)+(sounding?' · Tocá con la guía':' · Seguí el pulso sin guía');
-          display(n.index,first);
+          display(n.index,first,true);
           first=false;
         });
         if(n.index===begin&&turn>0){
@@ -870,6 +876,7 @@ function mount(box,m,options={}) {
           // que ya había entrado en la pequeña ventana de anticipación.
           cur.cancelRepeat=()=>{
             if(alternate&&lap%2===1)return;
+            clearTimeout(prep);vis.delete(prep);cur.hand.cancel();
             clearTimeout(id);vis.delete(id);
             sources.forEach(src=>{try{src.stop();}catch{}});
             time=at;next=end+1;turn=lap-1;tick=beatStep;

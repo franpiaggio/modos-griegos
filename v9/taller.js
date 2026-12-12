@@ -269,6 +269,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
 
   function stop() {
     const refresh = playing || audition!==-1 || picked;
+    hand?.cancel();
     playing=false; audition=-1; picked=null;
     for(const id of timers) clearTimeout(id);
     timers.clear();
@@ -297,6 +298,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
       r.path.slice(index).forEach((p,i)=>{
         const delay=step*i+intro;
         track(audio.noteAt(p.midi,when+delay,.34,.75));
+        schedule(()=>hand.prepare(index+i,(when+delay-ctx.currentTime)*1000),(delay+lead-Math.min(.09,step*.63))*1000);
         schedule(()=>{ audition=index+i; update(); },(delay+lead)*1000);
       });
       schedule(()=>{
@@ -322,7 +324,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
     const miss=picked && !done && !free ? picked : null;
     const active=sample || (!miss && picked);
     // Al escuchar seguimos el audio. Sin guía queda visible la última nota tocada.
-    if (sample) hand.show(audition);
+    if (sample) hand.show(audition,playing);
     else if (picked) hand.show(handStep(picked));
     else hand.show(guided && target ? cursor : Math.max(0, cursor-1));
     const touched=new Set(r.path.slice(0,cursor));

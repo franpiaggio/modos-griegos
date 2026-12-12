@@ -1,5 +1,6 @@
 // Verificaciones sin dependencias ni acceso a la red. Ejecutar con Node 22.7 o posterior.
 import assert from 'node:assert/strict';
+import './verificar-apoyos.mjs';
 import { readFileSync } from 'node:fs';
 import { lessons } from './lecciones.js';
 import { CHAPTERS, infoItems } from './logros.js';

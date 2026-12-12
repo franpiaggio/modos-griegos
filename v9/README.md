@@ -22,6 +22,12 @@ Desde la portada, **Diapasón 3D** abre un instrumento de seis cuerdas y 24 tras
 
 **Mano** coloca una mano articulada en el mástil, sincronizada con el sonido y con la selección en pausa. Tocá una cifra debajo de la tablatura para escucharla y ver dónde apoyar el dedo. Del 1 al 4 corresponden al índice, medio, anular y meñique. El 0 indica cuerda al aire. Se conservan las digitaciones del programa. Si se estima el dedo a partir de la frase, aparece **Sugerida**. La postura es una simulación didáctica.
 
+El naranja marca la nota actual y el verde agua indica los dedos de apoyo. En un ascenso sobre la misma cuerda podés dejar el dedo anterior en contacto y aflojar la presión. Al bajar, prepará antes el dedo que recibe la nota. En el [cromatismo de dos trastes](https://franpiaggio.github.io/modos-griegos/v9/?prueba=1&mano=1&foco=1#/capitulos/p5/s2/practica), tocá el segundo paso para ver el índice apoyado mientras pisa el medio.
+
+En [Salto de cuerda sobre acordes](https://franpiaggio.github.io/modos-griegos/v9/?prueba=1&mano=1#/tecnica/ejercicios/acorde-mayor-menor), la mano sostiene la cejilla mientras cambia la cuerda que suena. Al alcanzar la nota aguda, el meñique deja la cuarta cuerda y vuelve. En el [barrido](https://franpiaggio.github.io/modos-griegos/v9/?prueba=1&mano=1&foco=1#/capitulos/p5/s5/practica) se separan los ataques. Las posturas son una interpretación posible y las transcripciones originales se conservan.
+
+La animación toma como referencia la [preparación del cruce de cuerdas](https://www.socsci.ru.nl/meulenbroek/Publications/Heijink%20en%20Meulenbroek%202002.pdf) de Heijink y Meulenbroek, los [ejercicios de alineación de Bradford Werner](https://www.thisisclassicalguitar.com/alignment-exercises-left-hand/), las lecciones de Classical Guitar Corner sobre [escalas](https://www.classicalguitarcorner.com/how-to-play-a-c-major-scale-on-classical-guitar/), [ligados](https://www.classicalguitarcorner.com/technique-tip-left-hand-slurs/) y [acordes arpegiados](https://www.classicalguitarcorner.com/l109-thumb-and-fingers-basic-arpeggios/), y los [barridos de John Petrucci](https://www.guitarworld.com/features/clean-sweep-mastering-sweep-arpeggios-john-petrucci). Los tiempos, ángulos y distancias se ajustan al modelo 3D y al tempo.
+
 Elegí **De frente** para mirar a quien toca, **Como la tab** para tener la primera cuerda arriba, **En ángulo** para ver la flexión, **Sin inclinación** para alinear los trastes o **Rayos X** para ver las articulaciones. La línea discontinua muestra el pulgar detrás de la madera. Arrastrá el fondo para girar la cámara. El mismo selector funciona en modo zurdo.
 
 **Guitarra** abre un mapa interactivo 2D de los 24 trastes. Tocá el mástil en el mapa para cambiar de zona en el explorador libre o buscar la nota más cercana en un ejercicio.
@@ -62,7 +68,7 @@ El HTML se abre con doble clic. Incluye las transcripciones de las 66 hojas y la
 - `pilares.js`, `hojas.js` y `figuras.js` contienen el programa, las transcripciones y las digitaciones.
 - `lecciones.js` define los títulos y objetivos compartidos por la portada, la navegación y la búsqueda.
 - `diapason.js` proyecta la geometría del mástil, `mastil.js` sincroniza sus notas y `explorar.js` abre la práctica libre.
-- `hoja.js` reúne la reproducción y el marcado de las tablaturas. `mano.js` sincroniza la mano 3D y `digitacion.js` resuelve las digitaciones por frase.
+- `hoja.js` reúne la reproducción y el marcado de las tablaturas. `mano.js` sincroniza la mano 3D y `digitacion.js` resuelve las digitaciones por frase. `apoyos.js` prepara las posturas para cada ataque, incluidas las yemas que quedan en contacto y los dedos libres.
 - `lente.js` controla la cámara y el mapa de `panorama.js`. `postura.js` calcula la postura de los dedos y `volumen.js` dibuja la mano mediante un búfer de profundidad.
 - `malla.js` contiene la geometría adaptada de [WebXR Input Profiles, generic-hand/left.glb](https://github.com/immersive-web/webxr-input-profiles/blob/c5356912d0c3bc43c6db8aa3926d8951a7716449/packages/assets/profiles/generic-hand/left.glb) y su licencia MIT. Se usa localmente, sin descargar recursos externos.
 - `capitulos.js` organiza cada lección. `taller.js` genera las rondas del diapasón. `laboratorio.js` controla el círculo de quintas, las tablaturas y las bases.

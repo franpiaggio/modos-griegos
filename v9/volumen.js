@@ -86,7 +86,10 @@ function vertices(g,pose,ratio,light) {
     const sky=clamp((p[i+2]+10)/48,.12,1);
     const strength=clamp(.26+.53*diffuse+.13*sky+.09*rim,0,1);
     const spec=Math.max(0,-nx*.29-ny*.35+nz*.889)**18*24;
-    const [f,k]=surface.tags[i/3], t=f?k*hot[f-1]:0;
+    const [f,k]=surface.tags[i/3];
+    // En la cejilla puede sonar la primera cuerda bajo la falange media.
+    const pressure=f===1 && pose.barY!=null ? clamp(1-Math.abs(p[i+1]-pose.barY)/12,0,1) : k;
+    const t=f?pressure*hot[f-1]:0;
     const mix=clamp(1.7*t,0,1);
     const nail=surface.nails[i/3];
     const a=light?.94:1;
@@ -98,6 +101,7 @@ function vertices(g,pose,ratio,light) {
 export function drawHand(ctx,g,placement,ratio=1,light=false,rays=false) {
   const W=Math.round(g.w*ratio),H=Math.round(g.h*ratio);
   const pose=solvePose(placement);
+  pose.barY=placement.barY;
   vertices(g,pose,ratio,light);
   let cache=buffers.get(ctx);
   if(!cache||cache.W!==W||cache.H!==H){
@@ -141,6 +145,17 @@ export function drawHand(ctx,g,placement,ratio=1,light=false,rays=false) {
   ctx.putImageData(img,0,0);
   if(rays)xray(ctx,g,pose,ratio);
   ctx.save();ctx.scale(ratio,ratio);
+  ctx.globalCompositeOperation='destination-over';
+  for(const [i,key] of placement.keys.entries()){
+    const [x,y]=g.P(key[0],key[1],1);
+    const r=clamp(g.sx*10,10,36);
+    const shadow=ctx.createRadialGradient(x,y,0,x,y,r);
+    shadow.addColorStop(0,'rgba(12,5,2,'+(.26+.45*placement.down[i])+')');
+    shadow.addColorStop(1,'rgba(12,5,2,0)');
+    ctx.fillStyle=shadow;
+    ctx.fillRect(x-r,y-r,2*r,2*r);
+  }
+  ctx.globalCompositeOperation='source-over';
   drawFrets(ctx,g,light,true);
   ctx.restore();
 }

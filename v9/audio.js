@@ -128,7 +128,7 @@ export const isPlaying = () => timer !== null;
  * bpm y loop aceptan también funciones para cambiarlos sin cortar la frase.
  * Programa con 120 ms de anticipación para que el tempo no se corra.
  */
-export function play(seq, { bpm = 80, loop = false, startIndex = 0, onNote = () => {}, onEnd = () => {} } = {}) {
+export function play(seq, { bpm = 80, loop = false, startIndex = 0, onPrepare, onNote = () => {}, onEnd = () => {} } = {}) {
   stop();
   if (!seq.length) return;
   ensure();
@@ -156,6 +156,10 @@ export function play(seq, { bpm = 80, loop = false, startIndex = 0, onNote = () 
       if (t < now - 0.12) t = now + 0.025;
       const n = seq[i];
       trackSource(active, playAt(n.midi, t, step));
+      if(onPrepare) {
+        const attack=t;
+        scheduleMark(visuals,attack-Math.min(.09,step*.63),()=>onPrepare(n.key,(attack-ctx.currentTime)*1000));
+      }
       scheduleMark(visuals, t, () => onNote(n.key));
       i++;
       t += step;

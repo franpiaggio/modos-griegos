@@ -60,39 +60,105 @@ function swivel(m,j,dir){
   return m.map(v=>add(v,add(cross(k,v),mul(cross(k,cross(k,v)),1/Math.max(.01,1+dot(a,b))))));
 }
 const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
-const center=f=>(fret(f-1)+fret(f))*.5;
 const neutral=[-1.5,-.5,.5,1.5];
-export function placement(notes,low=1){
+const smooth=x=>{const t=clamp(x,0,1);return t*t*(3-2*t);};
+const mix=(a,b,t)=>a+(b-a)*t;
+function palmFrame(bar){
+  const tilt=.22,s=Math.sin(tilt),c=Math.cos(tilt),sn=Math.sin(1.02),cs=Math.cos(1.02);
+  const yaw=bar*.37,u=Math.sin(yaw),v=Math.cos(yaw);
+  // La línea de nudillos cae hacia el meñique. En cejilla la muñeca
+  // adelanta los nudillos libres para conservar el alcance de los demás.
+  return [[cs*s,sn,-cs*c],[sn*s,-cs,-sn*c],[c,0,s]].map(([x,y,z])=>[x*v-y*u,x*u+y*v,z]);
+}
+const barDir=unit([0,1,-.096]), barMid=unit([0,1,-.067]);
+function barPose([x,y,z]){
+  const pip=[x+.2,y+6.5-(lengths[16]+ext[0])-lengths[17],z+9.3];
+  const dip=add(pip,mul(barMid,lengths[17]));
+  const mcp=add(pip,[4,-Math.sqrt(lengths[18]**2-16-(10-pip[2])**2),10-pip[2]]);
+  return {pip,dip,root:sub(mcp,apply(palmFrame(1),sub(B[18],anchor)))};
+}
+// Los dedos que comparten un traste se escalonan en el ancho disponible.
+function tip(n,shape){
+  const nearby=shape.filter(p=>p.f===n.f&&p.d!==n.d&&Math.abs(p.s-n.s)<=2);
+  if(!nearby.length)return contact(n.s,n.f);
+  const before=nearby.filter(p=>p.d<n.d).length;
+  const spacing=Math.min(12,(fret(n.f)-fret(n.f-1)-6)/nearby.length);
+  return contact(n.s,n.f,3-(nearby.length-before)*spacing);
+}
+export function placement(notes,low=1,plan={}){
   const played=notes.filter(n=>n.f>0&&n.d>=1&&n.d<=4);
-  const position=played.length?mean(played.map(n=>n.f-n.d+1)):Math.max(1,low);
-  const spread=clamp(center(position+2)-center(position+1),18,30);
-  const spots=played.map(n=>contact(n.s,n.f));
-  const origin=played.length?mean(spots.map(([x],i)=>x-neutral[played[i].d-1]*spread)):center(position+1.5);
-  const targetY=played.length?mean(spots.map(p=>p[1])):0;
-  const y=clamp(targetY,-20,21);
-  const root=[origin,-44+y*.53,6+y*.44];
+  const shape=played.concat(plan.supports||[]);
+  const guide=plan.guide?.length?plan.guide:shape;
+  const position=plan.base??(guide.length?Math.max(1,mean(guide.map(n=>n.f-n.d+1))):Math.max(1,low));
+  const slots=neutral.map((_,i)=>contact(3,position+i)[0]);
+  const refs=guide.map(n=>tip(n,guide));
+  const y=clamp(refs.length?mean(refs.map(p=>p[1])):0,-20,21);
+  const index=shape.filter(n=>n.d===1).sort((a,b)=>b.s-a.s);
+  const bar=index.length>1&&index[0].s-index.at(-1).s>=4&&index.every(p=>p.f===index[0].f)?1:0;
+  const origin=mean(slots)+(guide.length?mean(refs.map(([x],i)=>x-slots[guide[i].d-1])):0);
+  let root=[origin,-48+y*.68,9+y*.44];
   const keys=neutral.map((dx,i)=>{
-    const k=played.findIndex(n=>n.d===i+1);
-    if(k!==-1)return spots[k];
-    const dy=[-3,2,1,-5][i];
-    const x=origin+dx*spread;
-    return [x,targetY+dy,13+[3,0,1,3][i]];
+    const n=i===0?index[0]:shape.find(p=>p.d===i+1);
+    if(n)return tip(n,plan.grip?.[i]||(bar?guide:shape));
+    const near=guide.find(p=>p.d===i+1);
+    // Preparar el siguiente ataque a escasos milímetros. Los otros dedos
+    // conservan su curva natural en vez de extenderse al máximo.
+    const x=origin+dx*clamp(slots[2]-slots[1],17,25);
+    const [tx,ty,tz]=near?tip(near,guide):[x,y+[-2,1.5,.5,-4][i],2];
+    return [tx,ty,tz+(near?3.35:4.4+[.8,0,.5,1.1][i])];
   });
+  if(bar)root=barPose(keys[0]).root;
   const hot=neutral.map((_,i)=>played.some(n=>n.d===i+1)?1:0);
-  return {root,keys,hot};
+  const down=neutral.map((_,i)=>shape.some(n=>n.d===i+1)?1:0);
+  // Evitar que una yema libre atraviese un dedo que se extendió a otro traste.
+  let gap=14;
+  for(let i=0;i<4;i++)if(down[i]){
+    for(let j=i+2;j<4;j++)if(down[j])gap=Math.min(gap,(keys[j][0]-keys[i][0])/(j-i));
+  }
+  // Acotar los libres entre dos apoyos fijos sin alterar la digitación.
+  for(let i=1;i<4;i++)if(!down[i])keys[i][0]=Math.max(keys[i][0],keys[i-1][0]+gap);
+  for(let i=2;i>=0;i--)if(!down[i])keys[i][0]=Math.min(keys[i][0],keys[i+1][0]-gap);
+  const rock=neutral.map((_,i)=>plan.rock?.d===i+1?plan.rock.amount:0);
+  const sounding=played.find(p=>p.d===1);
+  const barY=bar&&sounding?contact(sounding.s,sounding.f)[1]:null;
+  return {root,keys,hot,down,bar,barY,rock,pull:plan.pull,hammer:plan.hammer,slide:plan.slide,roll:plan.roll};
 }
 export function blendPose(a,b,t){
-  const interpolate=(x,y)=>x.map((v,i)=>v+(y[i]-v)*t);
-  return {root:interpolate(a.root,b.root),keys:b.keys.map((p,i)=>{
-    const q=interpolate(a.keys[i],p);
-    q[2]+=Math.min(7,len(sub(p,a.keys[i]))*.2)*Math.sin(t*Math.PI);
+  if(t<=0)return a;
+  if(t>=1)return b;
+  const ease=smooth(t);
+  const interpolate=(x,y,r=ease)=>x.map((v,i)=>mix(v,y[i],r));
+  const keys=b.keys.map((p,i)=>{
+    const prev=a.keys[i], d=i+1;
+    const shift=Math.hypot(p[0]-prev[0],p[1]-prev[1]);
+    if(shift<.001 && Math.abs(p[2]-prev[2])<.001)return p;
+    const held=a.down[i]>.5, lands=b.down[i]>.5;
+    const slide=b.slide===d && held && lands;
+    const roll=b.roll===d && held && lands;
+    const pull=b.pull===d && held, hammer=b.hammer===d && lands;
+    // El dedo que sigue sonando sale al final. El de apoyo tiene tiempo
+    // para llegar antes a la cuerda nueva, sin cortar la nota en curso.
+    const out=held&&!lands&&a.hot[i]>.5;
+    // Al desplazarse de posición todos siguen la palma en el eje del mástil.
+    const phase=Math.abs(p[0]-prev[0])>2?ease:hammer?smooth((t-.41)/.59):pull?smooth((t-.38)/.62):
+      out?smooth((t-.4)/.60):held&&lands&&a.hot[i]<.5?smooth(t/.83):ease;
+    const q=interpolate(prev,p,phase);
+    if(slide||roll)return q;
+    if(pull)q[1]-=2.2*Math.sin(phase*Math.PI);
+    if(hammer)q[2]+=1.2*Math.sin(Math.PI*phase);
+    // Un traslado necesita despeje. Un cambio de presión vertical, no.
+    if(shift>1 && (held || lands)){
+      const arc=Math.min(held&&lands?4.4:1.65,shift*.33);
+      q[2]+=arc*Math.sin(phase*Math.PI);
+    }
     return q;
-  }),hot:interpolate(a.hot,b.hot)};
+  });
+  return {root:interpolate(a.root,b.root),keys,barY:t<.82?a.barY:b.barY,bar:mix(a.bar,b.bar,ease),
+    rock:interpolate(a.rock,b.rock),hot:interpolate(a.hot,b.hot,smooth((t-.64)/.36)),down:interpolate(a.down,b.down)};
 }
 export function solvePose(pose) {
   const {root,keys,hot}=pose;
-  const bend=1.02, sn=Math.sin(bend),cs=Math.cos(bend);
-  const palm=[[0,sn,-cs],[0,-cs,-sn],[1,0,0]];
+  const bar=pose.bar||0, palm=palmFrame(bar);
   const joints=B.map(p=>add(root,apply(palm,sub(p,anchor))));
   const transforms=B.map(()=>palm);
   for(let i=0;i<4;i++){
@@ -100,19 +166,35 @@ export function solvePose(pose) {
     const dx=goal[0]-mcp[0], dy=goal[1]-mcp[1];
     const lateral=unit([1,-clamp(dx/Math.max(35,dy),-.55,.55),0]);
     const reach=len(sub(goal,mcp));
-    // Buscar flexión distal sin escalar los huesos ni estirar la piel.
-    let best=Infinity,dir,dip;
-    for(let t=-.55;t<=1.12;t+=.045) {
-      const v=unit([clamp(dx/80,-.38,.38),Math.sin(t),-Math.cos(t)]);
-      const p=sub(goal,mul(v,lengths[j-2]+ext[i]));
-      const dist=len(sub(p,mcp)), a=lengths[j], b=lengths[j-1];
-      const err=10*Math.max(0,dist-a-b+1,a-b+3-dist)+Math.abs(t-(.24+(reach-57)*.009))
-        +Math.max(0,.61*(a+b)-dist)*.07;
-      if(err<best){best=err;dir=v;dip=p;}
+    // Favorecer una curva continua entre ambas articulaciones. La búsqueda
+    // fina evita que el nudillo salte al pasar de un ángulo discreto a otro.
+    const a=lengths[j], b=lengths[j-1], distal=lengths[j-2]+ext[i];
+    const pole=[dx*.004,-.23,1];
+    let best=Infinity,dir,dip,chosen;
+    for(const step of [.066,.009,.0012]){
+      const lo=chosen==null?-.55:Math.max(-.55,chosen-8*step);
+      const hi=chosen==null?1.2:Math.min(1.2,chosen+8*step);
+      for(let t=lo;t<=hi;t+=step){
+        const v=unit([clamp(dx/80,-.38,.38),Math.sin(t),-Math.cos(t)]);
+        const p=sub(goal,mul(v,distal)), dist=len(sub(p,mcp));
+        const err=10*Math.max(0,dist-a-b+1,a-b+3-dist)+Math.abs(t-(.24+(reach-57)*.009-(pose.rock?.[i]||0)*.21))
+          +Math.max(0,.61*(a+b)-dist)*.07;
+        if(err>=best)continue;
+        const mid=two(mcp,p,a,b,pole),qr=unit(sub(p,mid));
+        const flex=Math.acos(clamp((dist*dist-a*a-b*b)/(2*a*b),-1,1));
+        const last=Math.acos(clamp(dot(qr,v),-1,1));
+        const loss=err+2*(Math.abs(last-(.64+.16*(pose.rock?.[i]||0))*flex)+3*Math.max(0,last-1.34,flex-1.78));
+        if(loss<best){best=loss;dir=v;dip=p;chosen=t;}
+      }
     }
-    const c=lengths[j]+lengths[j-1]-.01;
+    if(!i&&bar){
+      const straight=barPose(keys[0]);
+      dir=unit(add(mul(dir,1-bar),mul(barDir,bar)));
+      dip=add(mul(dip,1-bar),mul(straight.dip,bar));
+    }
+    const c=a+b-.001;
     if(len(sub(dip,mcp))>c)dip=add(mcp,mul(unit(sub(dip,mcp)),c));
-    const pip=two(mcp,dip,lengths[j],lengths[j-1],[dx*.004,-.23,1]);
+    const pip=two(mcp,dip,a,b,pole);
     joints[j-1]=pip; joints[j-2]=dip; joints[j-3]=add(dip,mul(dir,lengths[j-2]));
     transforms[j]=frame(j,sub(pip,mcp),lateral);
     transforms[j-1]=frame(j-1,sub(dip,pip),lateral);

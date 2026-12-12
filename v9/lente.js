@@ -22,7 +22,12 @@ function caption(e){
     const note=single?' · '+esc(name)+' · '+s+'ª':'';
     return (d?'<b>'+d+'</b> ':'')+label+note+(f>0?' · '+(single?'traste ':'')+f:'');
   });
-  return names.join('  /  ')+(e.inferred?' <small title="Digitación sugerida">Sugerida</small>':'');
+  const held=e.plan?.supports||[];
+  const bar=e.plan?.base&&e.plan.chord&&e.plan.guide.filter(p=>p.d===1).length>=2;
+  const resting=[...new Set(held.map(p=>p.d))].filter(d=>!e.notes.some(n=>n.d===d)).sort();
+  const info=bar?'Cejilla '+e.plan.base:resting.length?'Apoyo '+resting.join(' · '):'';
+  const label=info?'<span class="nd-resting">'+info+'</span>':'';
+  return names.join('  /  ')+label+(e.inferred?' <small title="Digitación sugerida">Sugerida</small>':'');
 }
 export function createLens(root,{request,goTo,reset}){
   const get=s=>root.querySelector(s);
@@ -30,7 +35,8 @@ export function createLens(root,{request,goTo,reset}){
   const selector=get('.nd-camera'),pan=get('[data-view3="panorama"]');
   const camera=url.get('vista')||store.get('mano.vista','frente');
   selector.value=Object.hasOwn(cameras,camera)?camera:'frente';
-  let overview=false,event=null,from=null,to=null,last=null,t0=0,start=null,art=null,lastArt='',dirty=true;
+  let overview=false,event=null,from=null,to=null,last=null,t0=0,duration=0,art=null,lastArt='',dirty=true;
+  let target=null,deadline;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function toggle(value){
     overview=value;
@@ -50,15 +56,20 @@ export function createLens(root,{request,goTo,reset}){
     store.set('mano.vista',selector.value);
     reset();
   };
-  function hand(value) {
+  function hand(value,lead) {
+    if(lead>0 && (!event||reduce))return true;
+    target=value;
+    deadline=lead==null ? null : performance.now()+lead;
+    dirty=true;
+    request();
+    if(lead>0)return true;
     const first=!!value!==!!event;
     event=value;
     root.classList.toggle('with-hand',!!value);
     mesh.hidden=selector.hidden=readout.hidden=!value;
     get('[data-view3="angle"]').hidden=!!value;
     if(value)readout.innerHTML=caption(value);
-    if(first){last=to=from=start=null;reset();}
-    dirty=true;request();
+    if(first){last=to=from=null;duration=0;reset();}
     return true;
   }
   function draw({geometry:g,active,light,ratio,moved,manual}) {
@@ -85,17 +96,27 @@ export function createLens(root,{request,goTo,reset}){
     if(changing){
       dirty=false;
       from=last;
-      to=placement(event.notes,low);
-      if(!to.hot.some(Boolean)&&from) {
-        to.root=from.root;to.keys=from.keys.map(([x,y,z])=>[x,y,Math.max(14,z)]);
+      to=placement(target.notes,low,target.plan);
+      if(!to.down.some(Boolean)&&from&&!target.plan?.guide.length) {
+        to.root=from.root;
+        to.keys=from.keys.map(([x,y,z])=>[x,y,Math.max(6.6,z)]);
       }
-      start=from&&!reduce&&Math.abs(to.root[0]-from.root[0])<106?now:null;
+      const travel=from?Math.abs(to.root[0]-from.root[0]):0;
+      duration=!from||reduce||travel>135 ? 0 : deadline==null ?
+        118+Math.min(80,travel*.75) : Math.max(0,deadline-now);
       t0=now;
     }
-    if(!changing&&!moved&&start===null)return;
-    const delta=start===null?1:clamp((now-t0+14)/99,0,1);
-    if(delta<1){last=blendPose(from,to,delta*delta*(3-2*delta));request();}
-    else{last=to;start=null;}
+    if(!changing&&!moved&&!duration)return;
+    const delta=duration?clamp((now-t0+7)/duration,0,1):1;
+    if(delta<1){
+      last=blendPose(from,to,delta);
+      // La nota resaltada y el contador pertenecen al reloj del audio.
+      if(target!==event)last={...last,hot:from.hot,barY:from.barY};
+      request();
+    }else{
+      last=target!==event&&from?{...to,hot:from.hot,barY:from.barY}:to;
+      duration=0;
+    }
     const scale=Math.min(Math.max(1.15,ratio),1.84,Math.sqrt(510000/(w*h)));
     const W=Math.round(w*scale),H=Math.round(h*scale);
     if(mesh.width!==W||mesh.height!==H){mesh.width=W;mesh.height=H;}

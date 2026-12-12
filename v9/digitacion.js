@@ -4,6 +4,9 @@ const digits = [1, 2, 3, 4];
 const id = x => String(x?.id ?? x ?? '');
 const fret = n => Number(n?.f) > 0 ? Number(n.f) : 0;
 const digit = x => digits.includes(Number(x)) ? Number(x) : 0;
+const slide = e => e?.tech === '/' || e?.tech === '\\';
+const legato = e => e?.tech === 'h' || e?.tech === 'p';
+const single = e => e?.notes?.length === 1 ? e.notes[0] : null;
 
 // En los ejercicios cromáticos el par de dedos es parte de la consigna.
 // El resto de las indicaciones se obtiene de la geometría de cada frase.
@@ -17,7 +20,7 @@ function written(seq, { exercise, variant, heading }) {
   const pair = name.match(/^(?:2n-)?([1-4])-?([1-4])$/)
     || title.match(/dedos\s+([1-4])\s*[-–]\s*([1-4])\b(?!\s*[-–])/i);
   const out = [];
-  const single = i => seq[i]?.notes?.length === 1 ? seq[i].notes[0] : null;
+  const at = i => single(seq[i]);
   if (ex === 'acorde-mayor-menor' || ex.includes('salto-de-cuerda-acordes')) {
     // Sostener la forma de Mi con cejilla al arpegiar en vez de trasladar
     // el anular entre las cuerdas quinta y cuarta en cada salto.
@@ -32,13 +35,13 @@ function written(seq, { exercise, variant, heading }) {
   } else if (pair) {
     const a = +pair[1], b = +pair[2];
     for (let i = 0; i < seq.length; i += 2) {
-      const up = single(i + 1) ? fret(single(i)) < fret(single(i + 1)) : fret(single(i)) === a;
+      const up = at(i + 1) ? fret(at(i)) < fret(at(i + 1)) : fret(at(i)) === a;
       out[i] = up ? a : b;
       out[i + 1] = up ? b : a;
     }
   } else if (ex.includes('patrones-cromaticos')) {
     for (let i = 0; i < seq.length; i += 4) {
-      const group = [0, 1, 2, 3].map(k => single(i + k));
+      const group = [0, 1, 2, 3].map(k => at(i + k));
       if (group.some(n => !n)) continue;
       if (new Set(group.map(n => n.s)).size === 4) {
         // Patrón vertical desplazado por el mástil.
@@ -55,7 +58,7 @@ function written(seq, { exercise, variant, heading }) {
     }
   } else if (ex.includes('ligados-cromaticos') || name.startsWith('1234') || /dedos\s+1-2-3-4/i.test(title)) {
     for (let i = 0; i < seq.length; i += 4) {
-      const frets = [0, 1, 2, 3].map(k => fret(single(i + k)));
+      const frets = [0, 1, 2, 3].map(k => fret(at(i + k)));
       const shift = new Set(frets).size === 4 ? Math.min(...frets) - 1 : 0;
       frets.forEach((f, k) => { out[i + k] = f - shift; });
     }
@@ -63,15 +66,37 @@ function written(seq, { exercise, variant, heading }) {
   return out;
 }
 
+// Velocidad por cuerda repite dos veces la misma célula antes de desplazar
+// la mano. Si la optimizamos nota por nota, la segunda vuelta puede cambiar
+// de dedo antes de tiempo. Los tres trastes tienen que estar en una cuerda.
+function scaleCells(seq, exercise) {
+  const out = [];
+  if (!/escalas-por-cuerda|velocidad-en-escalas/.test(id(exercise))) return out;
+  for (let i = 0; i + 5 < seq.length; i++) {
+    const group = seq.slice(i, i + 6).map(single);
+    if (!group.every((p, j) => fret(p) && p.s === group[0].s && p.f === group[j % 3].f)) continue;
+    const [a, b, c] = group.map(p => p.f);
+    if ((b - a) * (c - b) <= 0 || Math.max(Math.abs(b - a), Math.abs(c - b)) > 2) continue;
+    const low = Math.min(a, c), high = Math.max(a, c);
+    const middle = b - low === 2 && high - b === 1 ? 3 : 2;
+    const top = high - low === 2 ? 3 : 4;
+    group.forEach(({ f }, j) => { out[i + j] = f === low ? 1 : f === high ? top : middle; });
+    i += 5;
+  }
+  return out;
+}
+
 // Cada alternativa tiene una posición de referencia (traste del índice).
 // El índice o el meñique pueden extenderse un traste en las escalas de cinco trastes.
-function melody(n, fixed, tech) {
+function melody(n, fixed, tech, linked) {
   const choices = [];
   for (const d of fixed ? [fixed] : digits) {
-    if (!fixed && d > n.f) continue;
+    // Un ligado o un slide puede llevar incluso el meñique al primer traste.
+    if (!fixed && d > n.f && !linked) continue;
     const pos = Math.max(1, n.f - d + 1);
     const bend = n.to != null || tech === 'b';
-    const cost = (d - 1) * .12 + (bend ? 3.5 : n.vib ? .22 : 0) * Math.abs(3 - d);
+    const cost = (d - 1) * .12 + (bend ? 3.5 : n.vib ? .22 : 0) * Math.abs(3 - d)
+      + Math.max(0, d - n.f) * 2;
     choices.push({ pos, ds: [d], cost });
     if (d === 1 || (d === 4 && pos > 1)) {
       choices.push({ pos: pos + (d === 1 ? 1 : -1), ds: [d], cost: cost + 1.1 });
@@ -102,7 +127,9 @@ function chord(notes, fixed) {
       const shared = d === prior;
       if (shared && notes.some(p => p.s > n.s && p.s < prev.s && p.f != null && +p.f < n.f)) continue;
       ds[n.i] = d;
-      assign(k + 1, penalty + d * .08 + (shared ? (d === 1 ? 1.1 : 1.8) : 0));
+      // Una cejilla cuesta más que sustituir un solo dedo. Evitar inventarla
+      // para retener una nota común cuando hay una postura abierta sencilla.
+      assign(k + 1, penalty + d * .08 + (shared ? (d === 1 ? 2.5 : 3.6) : 0));
     }
   }
   assign(0, 0);
@@ -120,20 +147,43 @@ function movement(a, b, prev, next, gap, turn) {
   const shift = Math.abs(b.pos - a.pos);
   const move = shift ? 3.5 + .45 * Math.min(4, shift) : 0;
   if (gap) return move * .35;
-  if (prev.notes.length !== 1 || next.notes.length !== 1) return move * .45;
+  if (prev.notes.length !== 1 || next.notes.length !== 1) {
+    // Solo se puede dejar un dedo en su sitio si coinciden cuerda y traste.
+    // Las notas comunes al aire no inmovilizan la mano.
+    let changes = 0;
+    for (const [j, n] of next.notes.entries()) {
+      if (!fret(n)) continue;
+      const i = prev.notes.findIndex(p => p.s === n.s && p.f === n.f);
+      if (i !== -1 && a.ds[i] !== b.ds[j]) changes++;
+    }
+    return move * .15 + 1.8 * changes;
+  }
   const n = next.notes[0], p = prev.notes[0];
   const df = n.f - p.f, dd = b.ds[0] - a.ds[0];
   if (n.s !== p.s) return move + (!dd && Math.abs(df) === 1 ? 2 : 0);
-  if (next.tech === '/' || next.tech === '\\') return dd ? 24 : move * .1;
+  if (slide(next)) return dd ? 100 : move * .1;
   if (!df) return move + (dd ? 6 : 0);
-  const ligado = next.tech === 'h' || next.tech === 'p';
+  const ligado = legato(next);
   // La altura real manda incluso si una marca de ligado está invertida.
-  if (ligado && dd * df <= 0) return move + 30;
+  if (ligado && dd * df <= 0) return move + 100;
   if (!shift && dd * df <= 0) return 14;
   if (turn && !dd && Math.abs(df) === 1) return move * .65;
   if (!dd && Math.abs(df) <= 2) return move + 2;
   if (Math.abs(df) > 4 && !ligado) return move;
   return move + Math.abs(df - dd) * (ligado ? 1 : .35);
+}
+
+// Al terminar un ligado hay un dedo ya puesto debajo de la nota que se
+// libera. Buscarlo solo a través de notas más altas de la misma cuerda.
+function pivot(seq, i) {
+  const n = single(seq[i]);
+  if (!fret(n) || !legato(seq[i])) return -1;
+  for (let k = i - 1; k >= 0 && legato(seq[k + 1]); k--) {
+    const p = single(seq[k]);
+    if (!p || p.s !== n.s || p.f < n.f) break;
+    if (p.f === n.f) return k;
+  }
+  return -1;
 }
 
 /**
@@ -143,6 +193,7 @@ function movement(a, b, prev, next, gap, turn) {
  */
 export function fingerings(seq, options = {}) {
   const hints = written(seq, options);
+  const scales = scaleCells(seq, options.exercise);
   const result = seq.map(e => (e.notes || []).map(() => 0));
   // Programación dinámica por frase. Elegir un dedo mirando solo la nota actual
   // hace que la mano se desplace de más al volver por las mismas cuerdas.
@@ -156,20 +207,28 @@ export function fingerings(seq, options = {}) {
     states = [];
   }
   seq.forEach((e, i) => {
-    const linked = ['h', 'p', '/', '\\'].includes(e.tech);
-    if (e.rest || (!linked && e.ann && !/^(simile|≈)$/i.test(e.ann))) finish();
+    const linked = legato(e) || slide(e);
+    const chords = e.notes?.length > 1 && seq[i - 1]?.notes?.length > 1;
+    if (e.rest || (!linked && !chords && e.ann && !/^(simile|≈)$/i.test(e.ann))) finish();
     if (e.rest || !e.notes?.some(fret)) return;
     const fixed = e.notes.map((n, j) => digit(e.fingers?.[j]) || digit(n.d)
-      || digit(n.finger) || (e.notes.length === 1 ? digit(hints[i]) : 0));
+      || digit(n.finger) || (e.notes.length === 1 ? digit(hints[i]) || digit(scales[i]) : 0));
     const choices = e.notes.length === 1
-      ? melody(e.notes[0], fixed[0], e.tech) : chord(e.notes, fixed);
+      ? melody(e.notes[0], fixed[0], e.tech, linked || slide(seq[i + 1]) || legato(seq[i + 1]))
+      : chord(e.notes, fixed);
     const n = e.notes[0], after = seq[i + 1]?.notes?.[0];
+    const anchor = pivot(seq, i);
     const turn = after && n.s === after.s && (n.f - seq[previous]?.notes?.[0]?.f) * (after.f - n.f) < 0;
     for (const b of choices) {
       b.index = i;
       b.total = states.length ? Infinity : b.cost;
       for (const a of states) {
-        const total = a.total + b.cost + movement(a, b, seq[previous], e, previous + 1 !== i, turn);
+        let total = a.total + b.cost + movement(a, b, seq[previous], e, previous + 1 !== i, turn);
+        if (anchor >= 0) {
+          let held = a;
+          while (held && held.index > anchor) held = held.back;
+          if (held?.index === anchor && held.ds[0] !== b.ds[0]) total += 25;
+        }
         if (total < b.total) { b.total = total; b.back = a; }
       }
     }
