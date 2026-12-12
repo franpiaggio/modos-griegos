@@ -7,7 +7,9 @@ import { build, midiOf, notePc, parseNote, pcOf, ROOT_PCS } from './theory.js';
 import { prefs, store } from './ui.js';
 import { instrument } from './arte.js';
 import { fretboardRounds } from './taller.js';
-import { geometry, fret } from './diapason.js';
+import { mesh } from './malla.js';
+import { placement,solvePose,fingerIds } from './postura.js';
+import { geometry, fret, handGeometry, contact } from './diapason.js';
 import { windowFor } from './mastil.js';
 import { fingerings } from './digitacion.js';
 import { parseTab } from './tecnica-tab.js';
@@ -151,6 +153,30 @@ for (const [width,height] of [[274,201],[350,254],[760,320],[992,238]]) {
     }
   }
 }
+// Probar cada dedo en cada cruce de cuerda y traste. La yema activa
+// debe quedar a menos de 2 mm de la cuerda, también al invertir el mástil.
+assert.equal(mesh.bones.length,25*3);
+for(let s=1;s<=6;s++)for(let f=1;f<=24;f++){
+  const [x,y,z]=contact(s,f);
+  for(let d=1;d<=4;d++){
+    const {xyz,joints}=solvePose(placement([{s,f,d}]));
+    assert.ok(xyz.every(Number.isFinite) && joints.flat().every(Number.isFinite));
+    assert.ok(joints[20][2]<-20);
+    let closest=Infinity;
+    for(let i=0;i<xyz.length;i+=3){
+      const [finger,w]=fingerIds[i/3];
+      if(finger===d && w>.5)closest=Math.min(closest,Math.hypot(xyz[i]-x,xyz[i+1]-y,xyz[i+2]-z));
+    }
+    assert.ok(closest<2,'Contacto del dedo '+d+' en '+s+'ª, traste '+f);
+  }
+  for(const [width,height] of [[288,224],[800,323]])for(const front of [false,true]){
+    const low=Math.min(20,Math.max(0,f-2)),cfg={low,high:low+4,width,height,front};
+    const [u,v]=handGeometry(cfg).point(s,f);
+    const [mu,mv]=handGeometry({...cfg,left:true}).point(s,f);
+    assert.ok(Math.abs(mu+u-width)<1e-6 && mv===v && u>8 && u<width-8 && v>8 && v<height-8);
+  }
+}
+console.log('Mano 3D verificada en 576 posiciones individuales.');
 const points=Array.from({length:25},(_,index)=>({s:1,f:index,index}));
 let range=null;
 for (const i of [7,8,22,11,0,19,24,16,4]) {

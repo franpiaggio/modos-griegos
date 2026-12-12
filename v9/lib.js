@@ -503,6 +503,7 @@ function renderStudio() {
     }
   }
   flash(currentNote, allOctaves);
+  studyHand?.show(cursor);
 }
 const compactBoard = matchMedia('(max-width: 610px)');
 function dockPlayer() {
@@ -775,7 +776,7 @@ function syncHandEvents() {
   // La digitación de la hoja es independiente de las etiquetas que se ven en el mástil.
   const events = phrase.map(({ s, f, d, midi }) => ({ notes: [{ s, f, d, name: opts.names[midi % 12] }] }));
   if (studyHand) studyHand.setEvents(events);
-  else studyHand = bindHand($('studio').querySelector('[data-hand]'), $('studio').querySelector('.study-paper'), events);
+  else studyHand = bindHand($('studio').querySelector('[data-hand]'),events,{neck:()=>studyNeck});
 }
 // La silueta sigue la altura real de cada nota. El control nativo permite recorrerla
 // con el dedo o las flechas, también cuando se repite una nota en el descenso.

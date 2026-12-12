@@ -346,7 +346,19 @@ function mount(box,m,options={}) {
     const phase=box.querySelector('.hj-phase');
     chooser.value=mode;
     const stopOrientation=onOrientation(left=>box.querySelector('.hj-neck')?.classList.toggle('mirror',left));
-    cur.hand=bindHand(box.querySelector('[data-hand]'), box.querySelector('.hj-boards'),seq.map(n=>n.e),{
+    drawNeck(0,seq[0]);
+    cur.hand=bindHand(box.querySelector('[data-hand]'),seq.map(n=>n.e),{
+      neck:()=>cur.neck, reveal:()=>{
+        const panel=box.querySelector('.hj-panel');
+        if(box.querySelector('[data-pane="tab"]').hidden)box.querySelector('[data-hj-view="tab"]')?.click();
+        if(panel.classList.contains('no-neck')){
+          panel.classList.remove('no-neck');save({neck:true});
+          const fold=box.querySelector('[data-hj-fold]');
+          fold.setAttribute('aria-expanded','true');
+          fold.querySelector('span').textContent=foldLabel(true);
+        }
+        syncNeckVisibility();
+      },
       exercise:m.id, ...options, rows:rows.map(r=>({heading:r.h,length:r.notes.length})),
       onFingering:drawDigits
     });

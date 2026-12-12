@@ -97,7 +97,7 @@ export function openExplorer({tonic=9, scale='penta-menor', start=5}={}) {
       </div>
     </div>
     <div class="ex-board"></div>
-    <span class="ex-hand-anchor" hidden></span>
+
   </div>`;
   const get = selector => dialog.querySelector(selector);
   const field = get('output'), root = get('.ex-tonic select'), mode = get('.ex-scale select');
@@ -113,7 +113,7 @@ export function openExplorer({tonic=9, scale='penta-menor', start=5}={}) {
     const guide = [];
     if (selected < 0 && toggle?.getAttribute('aria-pressed') === 'true') {
       // Antes del primer ataque, la mano y el mástil señalan la misma tónica.
-      const rootIndex = points.findIndex(p => p.role === 'root');
+      const rootIndex = points.map(p=>p.role).lastIndexOf('root');
       guide.push(Math.max(0, rootIndex));
     }
     scene?.set({ points, active, guide });
@@ -221,15 +221,8 @@ export function openExplorer({tonic=9, scale='penta-menor', start=5}={}) {
     });
     get('[data-view3="reset"]').insertAdjacentHTML('beforebegin', handButton);
     toggle = get('[data-hand]');
-    hand = bindHand(toggle, get('.ex-hand-anchor'), events);
-    toggle.addEventListener('click', () => {
-      syncSelection();
-      if (toggle.getAttribute('aria-pressed') !== 'true') return;
-      const guide = get('.finger-guide');
-      if (!guide) return;
-      const bottom = guide.getBoundingClientRect().bottom - dialog.getBoundingClientRect().bottom;
-      if (bottom > 0) dialog.scrollTop += bottom + 8;
-    });
+    hand = bindHand(toggle, events, {neck:()=>scene});
+    toggle.addEventListener('click', syncSelection);
     syncSelection();
     scene.refresh();
   } catch (err) {

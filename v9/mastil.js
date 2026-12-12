@@ -1,6 +1,7 @@
 // Una sola proyección para explorar, resolver la práctica y escuchar tablaturas.
 // Los puntos son los mismos que en 2D. Solo se crea el lienzo al elegir 3D.
-import { geometry, drawNeck, fret, clamp } from './diapason.js';
+import { createLens,lenses } from './lente.js';
+import { geometry, handGeometry, drawNeck, fret, clamp } from './diapason.js';
 import { prefs, store, toast, onOrientation, setOrientation } from './ui.js';
 import { noteName, PREF, OPEN_PC } from './theory.js';
 
@@ -41,12 +42,15 @@ export function windowFor(points, active, current, limit=8) {
 export function createScene({host,after,points=[],onPick,onFret,compact=false,glide=false}) {
   const root=document.createElement('div');
   root.className='neck-scene'+(compact?' neck-compact':'');
-  root.innerHTML=`<div class="nd-surface" role="group">
+  root.innerHTML=`<canvas class="nd-guitar" aria-label="Guitarra completa. Elegí una zona del mástil." hidden></canvas>
+  <div class="nd-surface" role="group">
     <canvas aria-hidden="true"></canvas>
+    <canvas class="nd-hand" aria-hidden="true" hidden></canvas>
     <div class="nd-strings" aria-hidden="true">${[1,2,3,4,5,6].map(s=>`<span><b>${s}</b><i></i></span>`).join('')}</div>
     <div class="nd-points"></div>
   </div>
   <div class="nd-row">
+    <div class="nd-caption" hidden></div>
     <div class="nd-map" aria-hidden="true">
       <div class="nd-position"></div>
       <svg width="100%" height="100%" aria-hidden="true">
@@ -57,6 +61,7 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
       <div class="nd-ruler" aria-hidden="true">${[0,3,5,7,9,12,15,17,19,21,24].map(f=>`<span style="left:${(miniX(f-1)+miniX(f))/2}%">${f}</span>`).join('')}</div>
     </div>
     <div class="nd-controls">
+      ${lenses}
       <button type="button" data-view3="angle" title="Vista frontal" aria-label="Vista frontal" aria-pressed="false">${orbit}<span>Frente</span></button>
       <button type="button" data-view3="left" title="Guitarra para zurdos" aria-label="Guitarra para zurdos">${mirror}<span>Zurdo</span></button>
       <button type="button" data-view3="reset" title="Restablecer ángulo" aria-label="Restablecer ángulo">${reset}</button>
@@ -64,7 +69,7 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
   </div>`;
   if (after) after.after(root); else host.append(root);
   const get=s=>root.querySelector(s);
-  const plane=get('.nd-surface'), layer=get('.nd-points'), canvas=get('canvas');
+  const plane=get('.nd-surface'), layer=get('.nd-points'), canvas=get('.nd-surface canvas');
   const strings=root.querySelectorAll('.nd-strings span');
   let notation=null;
   const map=get('.nd-map'), zone=get('.nd-position'), lights=get('.nd-lights');
@@ -86,7 +91,21 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
     view.turn=clamp(turn,-.50,.50);
     request();
   }
-  function resetView() { rotate(defaults.angle,defaults.turn); }
+  function resetView() {
+    const before=lens.event?lens.camera:defaults;
+    view={...before};
+    request();
+  }
+  // Desde la silueta se elige un traste de la escala o el paso del ejercicio
+  // más cercano. El cursor, el sonido y la mano siempre avanzan juntos.
+  function goTo(f) {
+    if(onFret){onFret(f);return;}
+    const prev=plotted[state.active[0]??state.guide[0]??0];
+    const score=p=>Math.abs(p.f-f)*10+Math.abs(p.s-(prev?.s||6));
+    const best=plotted.reduce((a,p)=>!a||score(p)<score(a)?p:a,null);
+    if(best)onPick?.(best.index);
+  }
+  const lens=createLens(root,{request,goTo,reset:resetView});
   function pointCursor(index, focus=false) {
     const target=markers.find(m=>m.p.index===index);
     if(!target)return;
@@ -122,7 +141,10 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
     visible.forEach((p,k)=>{
       const item=markers[k], {button,tag}=item;
       const on=state.active.includes(p.index), guide=state.guide.includes(p.index);
-      const classes=['nd-spot',p.role||'normal',on?'sounding':'',state.hit.includes(p.index)?'played':'',
+      const contact=lens.event?.notes.find(n=>n.s===p.s&&n.f===p.f);
+      const text=contact?String(contact.d||0):String(p.label||p.name||'');
+      if(tag.textContent!==text)tag.textContent=text;
+      const classes=['nd-spot',contact?'touching':'',p.role||'normal',on?'sounding':'',state.hit.includes(p.index)?'played':'',
          guide?'guided':'',state.miss.includes(p.index)?'miss':'',p.shape==='sq'?'square':''].join(' ');
       if(button.className!==classes)button.className=classes;
       // Tocar una nota no recalcula las dimensiones de todo el instrumento.
@@ -142,12 +164,13 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
       const desc=(p.name||label)+' · '+p.s+'.ª cuerda · '+(p.f?'traste '+p.f:'al aire');
       button.setAttribute('aria-label',desc);
       button.title=desc;
-      if(tag.textContent!==label)tag.textContent=label;
+
     });
     if(visible.length)pointCursor(visible.find(p=>p.index===cursor)?.index ??
       visible.find(p=>state.guide.includes(p.index))?.index ??
       visible.find(p=>p.role!=='quiet')?.index ?? visible[0].index);
-    const glow=plotted.filter(p=>state.active.includes(p.index)||state.guide.includes(p.index));
+    const glow=plotted.filter(p=>state.active.includes(p.index)||state.guide.includes(p.index)||
+      lens.event?.notes.some(n=>n.s===p.s&&n.f===p.f));
     if(notation!==prefs.notation){
       notation=prefs.notation;
       strings.forEach((tag,i)=>tag.querySelector('i').textContent=noteName(PREF[OPEN_PC[i+1]],notation));
@@ -159,7 +182,7 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
     });
     const start=miniX(current.low-1),end=miniX(current.high);
     zone.style.left=start+'%';zone.style.width=(end-start)+'%';
-    map.classList.toggle('is-left',left);
+    map.classList.toggle('is-left',!!left!==!!view.front);
     const movable=!!onFret||wide();
     map.classList.toggle('can-move',movable);
     if(movable)map.tabIndex=0;else map.removeAttribute('tabindex');
@@ -179,24 +202,29 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
     }
     leftButton.setAttribute('aria-pressed',String(left));
     angleButton.setAttribute('aria-pressed',String(view.angle===0 && view.turn===0));
-    lights.innerHTML=glow.map(p=>`<i style="left:${(miniX(p.f-1)+miniX(p.f))/2}%;top:${p.s*100/7}%"></i>`).join('');
+    lights.innerHTML=glow.map(p=>`<i style="left:${(miniX(p.f-1)+miniX(p.f))/2}%;top:${(view.front?7-p.s:p.s)*100/7}%"></i>`).join('');
   }
   function render() {
     const width=plane.clientWidth, height=plane.clientHeight;
     if(disposed || !width || !height) return;
     const light=document.documentElement.dataset.theme==='light';
     const ratio=Math.min(2.5,window.devicePixelRatio||1);
-    const n=windowFor(plotted,manual ? [] : state.active.length ? state.active : state.guide,current,width<520?6:8);
+    const hand=!!lens.event;
+    const targets=hand ? plotted.filter(p=>lens.event.notes.some(n=>n.f===p.f&&n.s===p.s)).map(p=>p.index) : [];
+    const indices=targets.length?targets:state.active.length?state.active:state.guide;
+    const n=windowFor(plotted,manual ? [] : indices,current,viewLimit());
     current=n;
-    const key=[width,height,ratio,n.low,n.high,view.angle,view.turn,left,light].join('|');
-    if(key!==lastKey){
+    const key=[width,height,ratio,n.low,n.high,view.angle,view.turn,view.front,view.rays,left,light,hand].join('|');
+    const moved=key!==lastKey;
+    if(moved){
       lastKey=key;
       const w=Math.round(width*ratio), h=Math.round(height*ratio);
       if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h;}
       ctx.setTransform(ratio,0,0,ratio,0,0);
-      viewRange=geometry({width,height,...n,...view,left});
+      viewRange=(hand?handGeometry:geometry)({width,height,...n,...view,left});
       drawNeck(ctx,viewRange,light);
     }
+    lens.draw({geometry:viewRange,active:indices.map(i=>plotted[i]).filter(Boolean),light,ratio,moved,manual});
     paint();
   }
   function set(change) {
@@ -281,9 +309,13 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
   leftButton.onclick=()=>setOrientation(!left);
   get('[data-view3="reset"]').onclick=resetView;
 
+  function viewLimit(){
+    const width=plane.clientWidth;
+    return lens.event?(width<540?5:7):width<520?6:8;
+  }
   function wide() {
     const fs=plotted.map(p=>p.f);
-    return Math.max(...fs)-Math.min(...fs)>=(plane.clientWidth<520?6:8);
+    return Math.max(...fs)-Math.min(...fs)>=viewLimit();
   }
   function limits(){
     const span=current.high-current.low;
@@ -303,7 +335,7 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
   function mapFret(e) {
     const r=map.getBoundingClientRect();
     const x=(e.clientX-r.left)/r.width;
-    return frets.find(n=>miniX(n)>=(left?1-x:x)*100)??24;
+    return frets.find(n=>miniX(n)>=(!!left!==!!view.front?1-x:x)*100)??24;
   }
   map.onpointerdown=e=>{
     if(down||mapFinger||e.button!==0||!current||(!onFret&&!wide()))return;
@@ -348,7 +380,7 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
     }
   }
   root.onkeydown=e=>{
-    if(e.ctrlKey||e.altKey||e.metaKey||!current)return;
+    if(e.ctrlKey||e.altKey||e.metaKey||!current||e.target.closest?.('select'))return;
     const dx=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;
     const dy=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;
     const df=dx*(left?-1:1);
@@ -357,13 +389,14 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
       const jump={Home:bounds.min,End:bounds.max,PageUp:current.low-span,PageDown:current.low+span};
       if(!dx && !dy && !Object.hasOwn(jump,e.key))return;
       e.preventDefault();e.stopPropagation();
-      seek(jump[e.key]??(current.low+df-dy),bounds,df-dy);
+      const step=(view.front?-df:df)-dy;
+      seek(jump[e.key]??(current.low+step),bounds,step);
       return;
     }
     if(!dx && !dy)return;
     e.preventDefault();e.stopPropagation();
     const marker=markers.find(m=>m.button===e.target);
-    if(!e.shiftKey && marker)navigate(marker,df,dy);
+    if(!e.shiftKey && marker)navigate(marker,view.front?-df:df,view.front?-dy:dy);
     else rotate(view.angle+.08*dy,view.turn+.06*df);
   };
   const resize=typeof ResizeObserver==='function'?new ResizeObserver(request):null;
@@ -376,7 +409,7 @@ export function createScene({host,after,points=[],onPick,onFret,compact=false,gl
     if(plane.clientWidth)render();else request();
   }
   refresh();
-  return {set,refresh,destroy(){
+  return {set,refresh,hand:lens.hand,destroy(){
     disposed=true;
     stopOrientation();
     resize?.disconnect();theme.disconnect();
@@ -390,6 +423,7 @@ export function attachNeck({button,flat,scope,points,onPick,onFret,compact=false
   const key='diapason.'+scope;
   let scene=null;
   const data={points};
+  let exitHand;
   function change(on){
     if(on && !scene){
       try {
@@ -406,7 +440,7 @@ export function attachNeck({button,flat,scope,points,onPick,onFret,compact=false
     button.title=on?'Volver al diapasón plano':'Ver en 3D';
     store.set(key,on);
   }
-  function toggle(){change(!scene);}
+  function toggle(){if(scene&&exitHand)exitHand();change(!scene);}
   button.addEventListener('click',toggle);
   if(store.get(key,false))change(true);
   return {
@@ -416,6 +450,12 @@ export function attachNeck({button,flat,scope,points,onPick,onFret,compact=false
       }
       Object.assign(data,update);
       scene?.set(update);
+    },
+    hand(value,exit){
+      exitHand=value?exit:null;
+      if(value&&!scene)change(true);
+      if(!scene)return !value;
+      return scene.hand(value);
     },
     refresh(){scene?.refresh();},
     destroy(){

@@ -10,6 +10,7 @@ import { cube } from './mastil.js';
 import { instrument, cover } from './arte.js';
 import * as audio from './audio.js';
 
+let showInstrument = new URLSearchParams(globalThis.location?.search || '').get('instrumento') === '1';
 const arrow = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
 const sound = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4M6 6v12M10 3v18M14 8v8M18 5v14M22 10v4"/></svg>';
 const expand = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M7 5h12v12"/></svg>';
@@ -188,6 +189,10 @@ export function showHome(root) {
     reset();
     closeExplorer = openExplorer();
   };
+  if(showInstrument){
+    showInstrument=false;
+    page.querySelector('.open-explorer').click();
+  }
   strings.forEach(g=>{
     g.addEventListener('click',()=>pluck(g));
     g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pluck(g);}});

@@ -191,6 +191,41 @@ export function drawNeck(ctx,g,light=false) {
   for(let f=low;f<=high;f++) {
     const x=center(f), y=edge(x);
     const [px,py]=P(x,y,top(y)-9.9);
-    ctx.fillText(f?String(f):'Aire',px,Math.min(h-9,py+16));
+    ctx.fillText(f?String(f):'Aire',px,g.front?Math.max(9,py-16):Math.min(h-9,py+16));
   }
+}
+
+// Superficie de contacto de cada cuerda. La mano y los controles táctiles usan
+// exactamente los mismos puntos y la misma transformación de cámara.
+export function contact(s,f) {
+  const x=center(f),y=string(s,x);
+  return [x,y,top(y)+action(x)+gauges[s-1]*.5];
+}
+export function handGeometry({width:w,height:h,low,high,angle=.51,turn=-.17,left=false,front=false}){
+  const a=fret(low-1), b=fret(high), mid=(a+b)/2;
+  const mirror=!!left!==!!front;
+  const cap=Math.min(.42,17/((b-a)*Math.max(.01,Math.sin(angle))));
+  turn=clamp(turn,-cap,cap);
+  const ct=Math.cos(turn),st=Math.sin(turn),ca=Math.cos(angle),sa=Math.sin(angle);
+  const sg=front?-1:1,sw=mirror?-1:1;
+  const sx=Math.min((w-46)/(b-a),h/86), sy=Math.min(sx*1.18,h/(edge(mid)*2+46));
+  const limit=Math.max(edge(a),edge(b))*ca+Math.abs(st*sa)*(b-a)*.5+sa*8;
+  const centerX=w/2+sw*(w<400?7:11),centerY=h*.5+sg*(h*.5-limit*sy-21);
+  const proj=(x,y,z=top(y))=>{
+    const dep=z*ct-(x-mid)*st;
+    return [centerX+sw*((x-mid)*ct+z*st)*sx,centerY+sg*(y*ca-dep*sa)*sy, dep*ca+y*sa];
+  };
+  const P=(x,y,z)=>proj(x,y,z).slice(0,2);
+  const point=(s,f)=>P(...contact(s,f));
+  const stringLabel=s=>{
+    const x=mirror?w-19:19,[x0,y0]=point(s,low),[x1,y1]=point(s,high);
+    return [x,y0+(x-x0)*(y1-y0)/(x1-x0||1)];
+  };
+  const extent=(w*.55+42)/(sx*ct);
+  const inside=(x,y,z)=>{
+    if(z>=0)return false;
+    const u=x+z*st/ct, v=y-z*sa/(ca*ct);
+    return v>=-edge(u) && v<=edge(u)+Math.min(9,-z)*sa/(ca*ct);
+  };
+  return {P,proj,inside,point,stringLabel,sx,sy,a:mid-extent,b:mid+extent,low,high,angle,turn,w,h,left,front,mirror};
 }

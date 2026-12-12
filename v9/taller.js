@@ -462,7 +462,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
       if(playing) sound(Math.max(audition,0));
     };
     spatial=attachNeck({button:get('[data-neck3d]'),flat:get('.wk-neck'),scope:'guided',points:r.points,onPick:select});
-    hand=bindHand(get('[data-hand]'), get('.wk-neck'), r.path.map(handStep));
+    hand=bindHand(get('[data-hand]'),r.path.map(handStep),{neck:()=>spatial});
     update();
   }
 
