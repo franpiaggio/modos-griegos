@@ -3,6 +3,8 @@ import { ICON, prefs } from './ui.js';
 import { midiOf, pcOf, noteName, notePc, PREF, ROOT_PCS, scaleById, bestRoot, transpose } from './theory.js';
 import { getCtx, noteAt } from './audio.js';
 import { createScene } from './mastil.js';
+import { handButton, bindHand } from './mano.js';
+import { POS_COUNT, posMarks } from './figuras.js';
 
 const scales = ['penta-menor', 'penta-mayor', 'blues', 'blues-mayor', 'jonico', 'eolico'];
 const name = n => noteName(n, prefs.notation);
@@ -31,6 +33,29 @@ function windowPoints(start, scale, tonic, degrees) {
     }
   }
   return points;
+}
+
+// Si la ventana contiene una posición completa del autor, respetar sus
+// dedos. En los demás puntos la guía calcula una sugerencia para la frase.
+function handEvents(points, start, scale, tonic) {
+  const family = { blues: 'blues', 'blues-mayor': 'mixo' }[scale?.id] || scale?.fam;
+  const rel = tonic - (scale?.offset ?? 0) - (family === 'armonica' ? 9 : 0);
+  let position = [];
+  for (let i = 0; i < (POS_COUNT[family] || 0); i++) {
+    const marks = posMarks(family, i, { rel });
+    const first = Math.min(...marks.map(m => m.f));
+    const shift = Math.ceil((start - first) / 12) * 12;
+    if (marks.every(m => m.f + shift < start + width)) {
+      position = marks.map(m => ({ ...m, f: m.f + shift }));
+      break;
+    }
+  }
+  return points.map(({ s, f, name }) => {
+    const event = { notes: [{ s, f, name }] };
+    const finger = f && position.find(m => m.s === s && m.f === f)?.d;
+    if (finger != null) event.fingers = [finger];
+    return event;
+  });
 }
 
 let closePrevious;
@@ -72,6 +97,7 @@ export function openExplorer({tonic=9, scale='penta-menor', start=5}={}) {
       </div>
     </div>
     <div class="ex-board"></div>
+    <span class="ex-hand-anchor" hidden></span>
   </div>`;
   const get = selector => dialog.querySelector(selector);
   const field = get('output'), root = get('.ex-tonic select'), mode = get('.ex-scale select');
@@ -80,7 +106,19 @@ export function openExplorer({tonic=9, scale='penta-menor', start=5}={}) {
   let asDegrees = false, selected = -1, lastTime = 0;
   const hint = 'Tocá o deslizá. Girá desde el fondo.';
   const voices = new Map();
-  let scene, points, closed = false;
+  let scene, points, hand, toggle, events, closed = false;
+
+  function syncSelection() {
+    const active = selected < 0 ? [] : [selected];
+    const guide = [];
+    if (selected < 0 && toggle?.getAttribute('aria-pressed') === 'true') {
+      // Antes del primer ataque, la mano y el mástil señalan la misma tónica.
+      const rootIndex = points.findIndex(p => p.role === 'root');
+      guide.push(Math.max(0, rootIndex));
+    }
+    scene?.set({ points, active, guide });
+    if (active.length || guide.length) hand?.show(events[active[0] ?? guide[0]]);
+  }
 
   function redraw() {
     const scale = scaleById(mode.value);
@@ -92,8 +130,11 @@ export function openExplorer({tonic=9, scale='penta-menor', start=5}={}) {
     next.disabled = start === maxStart;
     get('.ex-range span').textContent = 'Trastes ' + start + '–' + (start + width - 1);
     points = windowPoints(start, scale, tonic, showDegrees);
+    // Se pueden pulsar también los puntos que quedan fuera de la escala.
+    events = handEvents(points, start, scale, tonic);
+    hand?.setEvents(events);
     if (selected < 0) field.textContent = hint;
-    scene?.set({ points, active: selected < 0 ? [] : [selected] });
+    syncSelection();
   }
   function chooseScale() {
     const scale = scaleById(mode.value);
@@ -122,13 +163,14 @@ export function openExplorer({tonic=9, scale='penta-menor', start=5}={}) {
     voices.set(p.s, noteAt(midiOf(p.s, p.f), lastTime, 1.1, .77));
     selected = i;
     field.textContent = p.name + ' · ' + p.s + '.ª cuerda · ' + (p.f ? 'traste ' + p.f : 'al aire');
-    scene.set({ points, active: [i] });
+    syncSelection();
   }
   function close() {
     if (closed) return;
     closed = true;
     for (const voice of voices.values()) voice.stop();
     voices.clear();
+    hand?.destroy();
     scene?.destroy();
     if (dialog.open) dialog.close();
     dialog.remove();
@@ -177,6 +219,18 @@ export function openExplorer({tonic=9, scale='penta-menor', start=5}={}) {
       host: get('.ex-board'), points, compact: false, glide: true, onPick: play,
       onFret: f => move(f - Math.floor(width / 2)),
     });
+    get('[data-view3="reset"]').insertAdjacentHTML('beforebegin', handButton);
+    toggle = get('[data-hand]');
+    hand = bindHand(toggle, get('.ex-hand-anchor'), events);
+    toggle.addEventListener('click', () => {
+      syncSelection();
+      if (toggle.getAttribute('aria-pressed') !== 'true') return;
+      const guide = get('.finger-guide');
+      if (!guide) return;
+      const bottom = guide.getBoundingClientRect().bottom - dialog.getBoundingClientRect().bottom;
+      if (bottom > 0) dialog.scrollTop += bottom + 8;
+    });
+    syncSelection();
     scene.refresh();
   } catch (err) {
     close();

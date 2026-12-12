@@ -335,7 +335,7 @@ export function bind(el, { onTask = null } = {}) {
   el.addEventListener('click', e=>{
     if(baseBtn && e.target.closest('.sh-play,[data-hj-play],.hj-row,.hj-neck,[data-hj-next],[data-hj-prev]')) stopBase();
   },true);
-  bindSheets(el);
+  bindSheets(el,{onStart:()=>{if(baseBtn)stopBase();}});
   bindPreviews(el);
   el.addEventListener('click', (e) => {
     const toc = e.target.closest('.pl-toc a');

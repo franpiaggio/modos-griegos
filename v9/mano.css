@@ -1,0 +1,45 @@
+/* Guía visual de digitación compartida por las cuatro vistas del mástil. */
+body button.hand-toggle[data-hand]{
+  display:inline-flex;justify-content:center;align-items:center;gap:6px;min-height:38px;
+  font:600 13px/1 var(--ui);color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:9px;
+  padding:0 11px;white-space:nowrap
+}
+body button.hand-toggle[data-hand] svg.ico{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+body button.hand-toggle[data-hand][aria-pressed=true],body button.hand-toggle[data-hand]:hover{
+  color:var(--accent);border-color:color-mix(in srgb,var(--accent) 65%,var(--line));
+  background:color-mix(in srgb,var(--accent) 10%,transparent)
+}
+.finger-guide{
+  --hand-ink:#d9c4ad;--hand-fill:#3a322e;
+  color:var(--ink);background:color-mix(in srgb,var(--bg) 72%,var(--panel));border:1px solid var(--line);
+  border-radius:11px;overflow:hidden;margin-top:8px;container-type:inline-size;min-width:0;flex:none;line-height:1.3
+}
+[data-theme=light] .finger-guide{--hand-ink:#473125;--hand-fill:#f7e9d7}
+.finger-inner{display:flex;align-items:center;justify-content:center;gap:clamp(10px,6cqi,32px);padding:5px 12px 0}
+.finger-guide .finger-art{display:block;flex:none;max-width:43%;height:134px;width:117px;color:var(--hand-ink);stroke:none;fill:none;align-self:end}
+.finger-guide .finger-tag circle{fill:var(--panel);stroke:var(--hand-ink);stroke-width:2}
+.finger-guide .finger-tag text{fill:var(--ink);font:700 23px var(--ui)}
+.finger-guide [data-pad].on{fill:#ff763d87}
+.finger-guide .finger-tag.on circle{fill:#ff8647;stroke:#24160d;stroke-width:2.8}
+.finger-guide .finger-tag.on text{fill:#1e130b}
+.finger-guide.hand-right .finger-art,.finger-guide.hand-right .finger-tag text{transform:scaleX(-1);transform-origin:center}
+.finger-guide.hand-right .finger-tag text{transform-box:fill-box}
+.finger-guide .finger-copy{min-width:0;width:184px;margin:4px 0 9px;text-align:left;font-family:var(--ui)}
+.finger-guide .finger-kicker{font:500 12px/1.4 var(--ui);color:var(--muted)}
+.finger-guide .finger-where {margin:6px 0;font:600 17px/1.24 var(--ui)}
+.finger-guide .finger-line {display:flex;gap:7px;align-items:center;font-variant-numeric:tabular-nums}
+.finger-guide .finger-line b{font:700 14px/1 var(--ui);width:24px;height:24px;border-radius:50%;background:var(--soft);color:var(--ink);display:grid;place-items:center}
+.finger-guide .finger-line strong{font:650 17px/1.24 var(--ui);letter-spacing:-.025em;color:var(--ink)}
+.finger-guide .finger-line span{display:none}
+.finger-guide .chord .finger-line span{display:inline;margin-left:auto;font:550 12px/1.2 var(--ui);white-space:nowrap}
+.finger-guide .chord .finger-line strong{font-size:13px}
+.finger-guide .chord .finger-line b{width:18px;height:18px;font-size:12px}
+.finger-guide .chord .finger-line+.finger-line {margin-top:2px}
+.finger-guide .finger-caption{font:500 13px/1.4 var(--ui);color:var(--muted);font-variant-numeric:tabular-nums}
+@container(max-width:320px){
+  .finger-inner{gap:9px;padding-inline:7px}
+  .finger-guide .finger-art{height:113px;width:98px}
+  .finger-guide .finger-kicker,.finger-guide .finger-caption{font-size:11.5px}
+  .finger-guide .finger-line strong{font-size:15px}
+  .finger-guide .chord .finger-line{gap:4px}
+}

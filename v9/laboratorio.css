@@ -12,23 +12,24 @@
   color: var(--ink, #f6f5f2);
   line-height: 1.48;
 }
-.ear-lab :where(p, h3) { margin: 0; }
-.ear-lab h3 { margin: 0; font: 700 20px/1.28 var(--ui); letter-spacing: -.024em; text-wrap: pretty; }
-.ear-lab h3:focus { outline: 0; }
-.ear-lab button, .ear-lab select {
+/* La tablatura compartida conserva su propio diseño dentro de la práctica. */
+.ear-ui :where(p, h3) { margin: 0; }
+.ear-ui h3 { margin: 0; font: 700 20px/1.28 var(--ui); letter-spacing: -.024em; text-wrap: pretty; }
+.ear-ui h3:focus { outline: 0; }
+.ear-ui button, .ear-ui select {
   background: var(--ear-cell); color: inherit; font: 600 14px/1.25 var(--ui); border: 1px solid var(--ear-line);
   border-radius: 9px; min-height: 44px; padding: 9px 12px; touch-action: manipulation; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   transition: color .15s, background .15s, border-color .15s;
 }
-.ear-lab button svg, .ear-title a svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; width: 18px; height: 18px; }
-.ear-lab button svg.fill { fill: currentColor; stroke: none; }
-.ear-lab button:disabled { cursor: default; opacity: .5; }
-.ear-lab :is(button, select, input, a):focus-visible { outline: 2px solid var(--ear-orange); outline-offset: 3px; z-index: 1; }
+.ear-ui button svg, .ear-title a svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; width: 18px; height: 18px; }
+.ear-ui button svg.fill { fill: currentColor; stroke: none; }
+.ear-ui button:disabled { cursor: default; opacity: .5; }
+.ear-ui :is(button, select, input, a):focus-visible { outline: 2px solid var(--ear-orange); outline-offset: 3px; z-index: 1; }
 .ear-lab :is(.ear-start, .ear-next:enabled, .ear-signed) { background: var(--ear-orange); color: #161619; border-color: transparent; }
 .ear-lab .ear-start { min-width: 118px; }
 .ear-lab .ear-loop b { font: 600 21px/1 var(--ui); }
-.ear-lab button[aria-pressed=true], .ear-lab button.ear-playing:not([data-key]) {
+.ear-ui button[aria-pressed=true], .ear-ui button.ear-playing:not([data-key]) {
   background: var(--accent-soft, #40261d); color: var(--ear-orange); border-color: var(--ear-orange);
 }
 .ear-lab .ear-ring .ear-hear.ear-playing, .ear-lab .ear-ring button.ear-playing[data-key] {
@@ -36,7 +37,7 @@
 }
 .ear-lab .ear-ring button.ear-playing.ear-miss { box-shadow: none; }
 .ear-lab .ear-signed { margin-top: 10px; background: var(--ear-sound); }
-.ear-lab [hidden] { display: none; }
+.ear-ui [hidden] { display: none; }
 .ear-lab .ear-status, .ear-lab .ear-tip { color: var(--ear-muted); font-size: 14px; line-height: 1.5; margin: 12px 0 0; }
 .ear-lab .ear-status { font-variant-numeric: tabular-nums; }
 .ear-lab .ear-tip { margin: 8px 0 17px; }
@@ -72,7 +73,7 @@
 .ear-lab .ear-ring .ear-hit { background: var(--ear-sound); color: #121212; border-color: transparent; }
 .ear-lab .ear-ring .ear-miss { background: #482628; color: #ff9c99; border-color: #ff8789; }
 
-/* El metrónomo y la base comparten los mismos controles. */
+/* Encabezado y controles de la base de improvisación. */
 .ear-title, .ear-playback, .ear-live, .ear-title a { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .ear-title { justify-content: space-between; gap: 8px; }
 .ear-title a { gap: 2px; color: var(--ear-orange); font-size: 13px; text-decoration: none; font-weight: 600; }
@@ -99,27 +100,13 @@
 .ear-tempo span { color: var(--ear-muted); flex: none; font-size: 13px; min-width: 64px; text-align: center; }
 .ear-tempo output { color: var(--ink); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-/* Cada columna de tablatura se puede tocar, incluso en celular. */
-.ear-strings { display: grid; grid-template-columns: 22px repeat(8, minmax(0,1fr)); border: 1px solid var(--ear-line); border-radius: 10px; background: var(--ear-base); padding: 2px; }
-.ear-strings .ear-tuning, .ear-lab .ear-strings button { display: grid; grid-template-columns: 1fr; grid-template-rows: 30px repeat(6,24px) 30px; gap: 0; }
-.ear-lab .ear-strings button { padding: 0; background: transparent; border: 0; border-radius: 5px; }
-.ear-strings .ear-tuning { grid-template-rows: repeat(6,24px); align-self: center; color: var(--ear-muted); font-size: 11px; text-align: center; align-items: center; }
-.ear-strings button span { display: grid; place-content: center; height: 100%; position: relative; }
-.ear-strings button span::before { content: ''; position: absolute; top: 50%; width: 100%; height: 1px; background: #54565e; }
-.ear-strings button b { position: relative; border-radius: 5px; padding: 0 4px; line-height: 21px; background: var(--ear-cell); font-size: 14px; }
-.ear-strings button small { font-size: 13px; line-height: 1; color: var(--ear-muted); }
-.ear-strings button:nth-child(odd) small:last-child { color: #84858d; }
-.ear-lab .ear-strings .ear-current { background: #40261d; }
-.ear-strings .ear-current b { color: #141414; background: var(--ear-orange); }
-.ear-strings .ear-current small:first-child { color: var(--ear-orange); }
 .ear-bars { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; }
 .ear-lab .ear-bars button { gap: 1px; flex-direction: column; padding: 7px 2px; font-size: 16px; }
 .ear-bars button small { color: var(--ear-muted); font-size: 11px; font-weight: 500; }
 .ear-lab .ear-bars .ear-current { background: #40261d; color: var(--ear-orange); border-color: var(--ear-orange); }
 
 @media (hover:hover) {
-  .ear-lab button:enabled:hover { border-color: var(--ear-orange); filter: brightness(1.14); }
-  .ear-lab .ear-strings button:hover { background: #303137; }
+  .ear-ui button:enabled:hover { border-color: var(--ear-orange); filter: brightness(1.14); }
 }
 @container ear (max-width: 620px) {
   .ear-cycle { grid-template-columns: minmax(0,1fr); gap: 10px; }
@@ -152,12 +139,10 @@
   .ear-tempo span { min-width: 57px; font-size: 12px; }
 }
 @container ear (max-width: 300px) {
-  .ear-strings { grid-template-columns: 17px repeat(8, minmax(0,1fr)); }
   .ear-lab .ear-live button { min-width: 35px; padding: 5px; font-size: 13px; }
   .ear-lab .ear-bars button { font-size: 14px; }
   .ear-live b { min-width: 0; margin: 0; }
-  .ear-strings button b { font-size: 12px; padding: 0 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ear-lab button { transition: none; }
+  .ear-ui button { transition: none; }
 }

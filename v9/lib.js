@@ -14,6 +14,7 @@ import * as Gt from './guitar.js';
 import { icon } from './icons.js';
 import * as motion from './motion.js';
 import { attachNeck, neckButton } from './mastil.js';
+import { handButton, bindHand } from './mano.js';
 let drawn = false;
 
 const ZOOMS = [0.5, 0.6, 0.75, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.5];
@@ -332,6 +333,7 @@ const stepZoom = (d) => {
 const NS = 'http://www.w3.org/2000/svg';
 const hint = 'Tocá una nota para empezar desde ahí.';
 let studyNeck = null;
+let studyHand = null;
 let studyPoints = [];
 function initStudio() {
   $('infoBtn').insertAdjacentHTML('beforeend', '<span>Ficha</span>');
@@ -344,7 +346,7 @@ function initStudio() {
         <div class="seg" role="group" aria-label="Etiquetas del diagrama" id="studyLabels">
           <button data-label="finger">Dedos</button><button data-label="note">Notas</button><button data-label="interval">Intervalos</button>
         </div>
-        ${neckButton}
+        <div class="study-views">${neckButton}${handButton}</div>
         <button class="ib" id="studyExpand" aria-label="Ampliar posición" title="Ampliar posición">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
         </button>
@@ -538,7 +540,11 @@ function playOne(key, all = false) {
     const i = data.positions.findIndex(p => containsKey(p, key));
     if (i !== -1) pickPosition(i);
   }
-  phrase = sequence(key);
+  // El unísono en otra cuerda cambia la digitación aunque suene a la misma altura.
+  if (!phrase.some(n => n.key === key)) {
+    phrase = sequence(key);
+    syncHandEvents();
+  }
   const index = phrase.findIndex(n => n.key === key);
   if (index >= 0) cursor = index;
   audio.pluck(noteInfo(key).midi);
@@ -757,17 +763,25 @@ function markSelected() {
 }
 function sequence(preferred = currentNote) {
   // Un unísono se toca una sola vez, en la cuerda que eligió la persona.
-  const notes = [...data.positions[state.playPos].notes].map(([s, f]) => ({ midi: midiOf(s, f), key: `${s}:${f}`, s }))
+  const notes = data.positions[state.playPos].notes.map(([s, f, d]) => ({ midi: midiOf(s, f), key: `${s}:${f}`, s, f, d: f === 0 ? 0 : d }))
     .sort((a, b) => a.midi - b.midi || Number(b.key === preferred) - Number(a.key === preferred) || b.s - a.s);
   const up = notes.filter((n, i) => i === 0 || n.midi !== notes[i - 1].midi);
   if (state.dir === 'up') return up;
   if (state.dir === 'down') return [...up].reverse();
   return [...up, ...up.slice(0, -1).reverse()];
 }
+function syncHandEvents() {
+  if (state.sheet || state.focus !== null) return;
+  // La digitación de la hoja es independiente de las etiquetas que se ven en el mástil.
+  const events = phrase.map(({ s, f, d, midi }) => ({ notes: [{ s, f, d, name: opts.names[midi % 12] }] }));
+  if (studyHand) studyHand.setEvents(events);
+  else studyHand = bindHand($('studio').querySelector('[data-hand]'), $('studio').querySelector('.study-paper'), events);
+}
 // La silueta sigue la altura real de cada nota. El control nativo permite recorrerla
 // con el dedo o las flechas, también cuando se repite una nota en el descenso.
 function renderPhrase() {
   phrase = sequence();
+  syncHandEvents();
   const pitches = phrase.map(n => n.midi);
   const low = Math.min(...pitches);
   const span = Math.max(1, Math.max(...pitches) - low);
@@ -778,6 +792,7 @@ function renderPhrase() {
 }
 function syncTransport() {
   if (!phrase.length) return;
+  if (!state.sheet && state.focus === null) studyHand?.show(cursor);
   const n = cursor + 1;
   $('pSeek').value = n;
   $('pSeek').setAttribute('aria-valuetext', `${n} de ${phrase.length}, ${noteInfo(phrase[cursor].key).name}`);
@@ -1082,6 +1097,8 @@ export function leave() {
   if (state.focus !== null) closeFocus(true);
   studyNeck?.destroy();
   studyNeck = null;
+  studyHand?.destroy();
+  studyHand = null;
   studyPoints = [];
   $('player').hidden = true;
 }

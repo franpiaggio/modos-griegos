@@ -117,3 +117,105 @@
 .hj-panel .hj-neck.mirror svg text { transform-box:fill-box }
 .hj-panel .hj-neck svg .hj-fret-label { display:none; pointer-events:none; font:700 12px var(--ui); fill:#9e1729; text-anchor:middle }
 .hj-panel .hj-neck svg .fb-hot + .hj-fret-label { display:block }
+
+/* El mismo reproductor se monta en el taller, en Técnica y en cada hoja. */
+.hj-player { min-width:0;container-type:inline-size }
+.hj-player .hj-setup {gap:7px 10px;margin:12px 0 4px}
+.hj-player .hj-lbl {display:none}
+.hj-player [data-hj-mode] {
+  flex:none; min-width:0; width:133px; height:36px; border-radius:9px; border:1px solid var(--line);
+  padding:0 6px; background:var(--panel);color:var(--ink);font:550 13px/1 var(--ui);cursor:pointer
+}
+.hj-player .hj-subs {min-width:0; max-width:100%;align-items:stretch}
+.hj-player .hj-subs button {
+  flex:1 1 auto;justify-content:center; min-height:31px;min-width:34px; padding:2px 8px;
+  line-height:1; font-size:12px; gap:4px
+}
+.hj-player .hj-subs b {font:600 15px/1 var(--ui)}
+.hj-player .hj-subs button[aria-pressed=true] {color:var(--ink);background:var(--panel);box-shadow:0 0 0 1px var(--line)}
+.hj-player .hj-opts {margin-left:auto;gap:4px 10px;padding:0}
+.hj-player .hj-opts button,.hj-player .hj-loop {
+  display:inline-flex;justify-content:center;align-items:center;gap:5px;
+  min-height:36px;padding:0;color:var(--muted);white-space:nowrap;
+  font:550 12px/1 var(--ui);border-radius:8px;cursor:pointer
+}
+.hj-player .hj-opts [data-hj-click],.hj-player .hj-opts [data-hj-tap] {
+  padding:0 8px; border:1px solid var(--line);background:transparent;
+  color:var(--ink);touch-action:manipulation
+}
+.hj-player .hj-opts [data-hj-click] svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7}
+.hj-player .hj-opts [data-hj-click][aria-pressed=true],
+.hj-player .hj-opts button:active {
+  color:var(--accent);border-color:color-mix(in srgb,var(--accent) 60%,var(--line));
+  background:color-mix(in srgb,var(--accent) 10%,transparent)
+}
+.hj-player .hj-opts button:hover,.hj-player .hj-loop:hover {color:var(--accent)}
+.hj-player .hj-ctl button.hand-toggle[data-hand] {min-height:40px;margin-left:auto;flex:none}
+.hj-player .hj-ctl button.neck-toggle[data-neck3d] {margin-left:0}
+.hj-player .hj-phase {text-align:center; color:var(--muted);font:500 12px/1.45 var(--ui);margin:4px 0}
+.hj-player.is-playing .hj-phase {color:var(--accent)}
+.hj-boards {min-width:0}
+.hj-work .finger-guide {display:flex;align-items:center;justify-content:center;margin-top:6px}
+.hj-work .finger-inner {width:100%;height:100%}
+.hj-work .finger-art {align-self:center}
+.hj-work .finger-art .palm > g:first-of-type path[data-pad]:not(.on) {fill:none}
+@container (min-width:600px) {
+  .hj-work:has(.finger-guide:not([hidden])):has(.hj-boards:not([hidden])) {
+    display:grid;grid-template-columns:clamp(252px,35%,328px) minmax(0,1fr);gap:9px;align-items:stretch
+  }
+  .hj-work:has(.finger-guide:not([hidden])) .hj-neck {height:calc(100% - 6px);display:flex;align-items:center;justify-content:safe center}
+  .hj-work:has(.finger-guide:not([hidden])) .hj-neck svg {flex:none}
+}
+@container (max-width:975px) {
+  .hj-player .hj-subs span {display:none}
+  .hj-player .hj-subs button {min-width:36px;padding:0 6px}
+}
+@container (min-width:740px) and (max-width:975px) {
+  .hj-player .hj-subs [aria-pressed=true] span {display:inline}
+}
+@container (max-width:680px) {
+  .hj-player .hj-subs {flex:1}
+  .hj-player .hj-opts {width:100%;justify-content:space-between;gap:4px}
+  .hj-player .hj-opts [data-hj-click] {margin-right:auto}
+  .hj-player .hj-opts .hj-loop {margin-right:10px}
+}
+@container (max-width:580px) {
+  .hj-player .hj-ctl {gap:5px}
+  .hj-player .hj-ctl .primary {flex:0 0 40px;min-width:40px;padding:0}
+  .hj-player .hj-ctl .primary span {display:none}
+  .hj-player .hj-ctl .hj-ab,.hj-player .hj-ctl button.neck-toggle[data-neck3d],
+  .hj-player .hj-ctl button.hand-toggle[data-hand] {padding:0 8px;gap:4px}
+}
+@container (max-width:455px) {
+  .hj-player .hj-ctl button.hand-toggle[data-hand] {padding:0;width:40px}
+  .hj-player .hj-ctl button.hand-toggle[data-hand] span {display:none}
+  .hj-player .hj-bpm .ib.sm {min-width:30px;width:30px;padding:0}
+  .hj-player .hj-count {display:none}
+}
+@container (max-width:387px) {
+  .hj-player [data-hj-mode] {width:118px;font-size:12px;padding:0 3px}
+  .hj-player .hj-setup {column-gap:5px}
+  .hj-player .hj-subs button {min-width:27px;padding:0 3px}
+  .hj-player .hj-opts .hj-loop {margin-right:2px}
+  .hj-player .hj-bpm small {display:none}
+  .hj-player .hj-ctl .hj-ab svg,.hj-player .hj-ctl button.neck-toggle[data-neck3d] svg.ico {display:none}
+  .hj-player .hj-ctl .hj-ab,.hj-player .hj-ctl button.neck-toggle[data-neck3d] {min-width:40px;padding:0 7px}
+}
+@container (max-width:326px) {
+  .hj-player .hj-opts [data-hj-click] span {display:none}
+  .hj-player .hj-opts .hj-fold svg {display:none}
+  .hj-player .hj-opts button,.hj-player .hj-loop {font-size:11.5px}
+  .hj-player .hj-ctl {gap:3px}
+  .hj-player .hj-ctl button.hand-toggle[data-hand] {width:34px}
+  .hj-player .hj-bpm .ib.sm {min-width:26px;width:26px}
+}
+@container (max-width:283px) {
+  .hj-player .hj-ctl {flex-wrap:wrap}
+  .hj-player [data-hj-mode],.hj-player .hj-subs {flex-basis:100%}
+}
+@media(max-height:690px) {
+  .hj-player .hj-panel:has(.finger-guide:not([hidden])):has(.neck-scene:not([hidden])) {position:static}
+}
+@container(max-width:599px) {
+  .hj-player .hj-panel:has(.finger-guide:not([hidden])):has(.hj-boards:not([hidden])) {position:static}
+}

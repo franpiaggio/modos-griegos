@@ -9,6 +9,10 @@ import { instrument } from './arte.js';
 import { fretboardRounds } from './taller.js';
 import { geometry, fret } from './diapason.js';
 import { windowFor } from './mastil.js';
+import { fingerings } from './digitacion.js';
+import { parseTab } from './tecnica-tab.js';
+import { EXERCISES } from './tecnica-ejercicios.js';
+import { posMarks, POS_COUNT } from './figuras.js';
 import { MATERIAL } from './material.js';
 
 globalThis.window = { addEventListener() {} };
@@ -79,6 +83,53 @@ for (const m of MATERIAL) {
   assert.ok(search.has(hojaHref(m)),m.id);
 }
 console.log(total,'lecciones,', rounds,'rondas,',MATERIAL.length,'hojas,', positions,'posiciones y', notes,'notas verificadas.');
+
+// Cada nota conserva su cuerda y traste. Solo se sugieren dedos para
+// cuerdas pisadas. Una cuerda apagada, al aire o en silencio no usa dedo.
+function checkDigits(events,opts) {
+  const before=JSON.stringify(events);
+  const digits=fingerings(events,opts);
+  assert.equal(before,JSON.stringify(events));
+  assert.equal(digits.length,events.length);
+  for (const [i,event] of events.entries()) {
+    assert.equal(digits[i].length,event.notes.length);
+    event.notes.forEach((note,j)=>{
+      const d=digits[i][j];
+      assert.ok(Number.isInteger(d) && (note.f>0 ? d>=1 && d<=4 : d===0));
+      if(note.d) assert.equal(d,note.d);
+      if(event.fingers?.[j]) assert.equal(d,event.fingers[j]);
+    });
+  }
+  return digits;
+}
+const phrase=tab=>parseTab(tab).filter(e=>!e.bar);
+let variants=0;
+for(const exercise of EXERCISES)for(const variant of exercise.variants||[exercise]){
+  if(!variant.tab)continue;
+  variants++;
+  const d=checkDigits(phrase(variant.tab),{exercise,variant});
+  if(exercise.id==='patrones-cromaticos' && /^2n-/.test(variant.id))
+    assert.equal(d.flat().join(''),variant.id.slice(-2).repeat(6));
+}
+assert.equal(variants,39);
+for(const m of MATERIAL){
+  const h=hojaOf(m);
+  if(h.pos) {
+    const indices=h.i==null ? Array.from({length:POS_COUNT[h.pos]},(_,k)=>k) : [h.i];
+    for(const i of indices) checkDigits(posMarks(h.pos,i).map(p=>({notes:[p]})),{exercise:m.id});
+  }else {
+    let heading='';
+    for(const row of h.pages.flat()) {
+      heading=row.h||heading;
+      checkDigits(phrase(row.tab),{exercise:m.id,heading});
+    }
+  }
+}
+assert.deepEqual(checkDigits([...phrase('6-0 6-X'),{rest:true,notes:[]}]),[[0],[0],[]]);
+assert.deepEqual(checkDigits([{notes:[{s:2,f:5,d:1}]},{notes:[{s:1,f:7}],fingers:[4]}]),[[1],[4]]);
+assert.deepEqual(checkDigits(phrase('1-5 h1-8 p1-5')),[[1],[4],[1]]);
+assert.deepEqual(checkDigits(phrase('[6-1,5-3,4-3,3-2,2-1,1-1]')),[[1,3,4,2,1,1]]);
+console.log('Digitaciones de las 66 hojas y',variants,'variantes de Técnica verificadas.');
 
 // Comprobar 0, 12 y 24, la proyección a ambas manos y el seguimiento de
 // una tablatura con más trastes que la ventana móvil.

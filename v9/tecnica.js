@@ -11,13 +11,13 @@ import { OPEN_MIDI,
 import { sheetSvg, layoutLegend, boxOf } from './render.js';
 import { createMetronome, METERS, defaultAccents, tapper, tempoName } from './tecnica-metro.js';
 import { EXERCISES, GROUPS, groupById, SUBS as EX_SUBS } from './tecnica-ejercicios.js';
-import { parseTab, tabSvg, tabNotes } from './tecnica-tab.js';
+import { parseTab } from './tecnica-tab.js';
 import { PROGS, progression, guideTones, tritone, keyRoot } from './tecnica-vi.js';
 import { fifths, FN_COLOR, roleLegend } from './viz.js';
 import { note as mkNote } from './theory.js';
 import * as F from './figuras.js';
 import { MATERIAL, materialById } from './material.js';
-import { sheetsHtml, bindSheets, stopHoja } from './hoja.js';
+import { sheetsHtml, bindSheets, stopHoja, mountTab } from './hoja.js';
 import { pvButton, pvPanel, bindPreviews } from './preview.js';
 
 // Lo que enseña el programa: escalas y acordes/arpegios que se ofrecen en las herramientas
@@ -40,7 +40,7 @@ const rootChip = (p) => (BLACK.has(p) ? `${nn(transpose(PREF[p - 1], '#1'))}/${n
 const extOrder = (list) => [...list].sort((a, b) => Number(a.replace(/\D/g, '')) - Number(b.replace(/\D/g, '')));
 
 // ---------------------------------------------------------------- metrónomo compartido
-const hooks = { onVisual: null, onBeat: null, onBar: null, onStop: null };
+const hooks = { onSpace: null, onVisual: null, onBeat: null, onBar: null, onStop: null };
 const metro = createMetronome({
   onVisual: (...a) => hooks.onVisual?.(...a),
   onBeat: (...a) => hooks.onBeat?.(...a),
@@ -51,11 +51,12 @@ let stopDrone = null;
 // El motor de audio devuelve estas fuentes al programar un rasgueo. Detener el reloj por sí
 // solo no corta las cuerdas programadas para los compases que siguen.
 const backing = new Set();
+function trackBacking(src) {
+  backing.add(src);
+  src.onended = () => backing.delete(src);
+}
 function trackChord(...args) {
-  for (const src of audio.chordAt(...args)) {
-    backing.add(src);
-    src.onended = () => backing.delete(src);
-  }
+  audio.chordAt(...args).forEach(trackBacking);
 }
 function stopAccompaniment() {
   for (const src of backing) src.stop();
@@ -78,8 +79,13 @@ export function mount(el) {
   onPrefs(k => { if (k !== 'mano' && document.body.dataset.sec === 'tecnica') { stopAll(); stopHoja(); redraw(); } });
   window.addEventListener('keydown', (e) => {
     if (document.body.dataset.sec !== 'tecnica' || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.defaultPrevented || e.repeat || e.target.closest?.('input,select,textarea,button:not([data-space]),summary,a,dialog,[role=dialog]')) return;
+    if (e.defaultPrevented || e.repeat || e.target.closest?.('input,select,textarea,button:not([data-space]),summary,a,dialog,[role=dialog],[contenteditable],.hj-player')) return;
     if (e.key === ' ' && !document.querySelector('#settings:not([hidden])')) {
+      if (hooks.onSpace && e.target === document.body) {
+        e.preventDefault();
+        hooks.onSpace();
+        return;
+      }
       const btn = root.querySelector('[data-space]');
       if (btn) { e.preventDefault(); btn.click(); }
     }
@@ -761,11 +767,13 @@ function viewExercise(id) {
   const s = Object.assign({ bpm: 60, best: 0, log: [], variant: ex.variants?.[0]?.id, sub: null, subClick: false }, store.get(k, {}));
   if (!Array.isArray(s.log)) s.log = [];
   const save = () => store.set(k, s);
-  const variant = ex.variants?.find((v) => v.id === s.variant) || ex.variants?.[0] || null;
-  const src = variant ? variant.tab : ex.tab || '';
-  const ev = src ? parseTab(localizeTab(src)) : null;
-  const baseSub = variant?.sub || ex.sub || 1;
-  const sub = () => (ex.subs && s.sub) || baseSub;
+  // En los ejercicios al aire la subdivisión cambia la cantidad de ataques
+  // de cada cuerda. El selector del reproductor elige la variante escrita.
+  const bySub = ex.variants?.every(v => v.sub && v.id === String(v.sub));
+  let variant = ex.variants?.find(v => v.id === s.variant) || ex.variants?.[0] || null;
+  const hasTab = !!(variant || ex.tab);
+  if (bySub) s.sub = variant.sub;
+  const sub = () => s.sub || variant?.sub || ex.sub || 1;
   const mats = materialList(ex);
   const notes = [...(ex.notes || []), ...(group?.notes || [])];
   const steps = ex.steps || [];
@@ -782,25 +790,18 @@ function viewExercise(id) {
     ${back('Ejercicios técnicos', catalogPath)}
     ${head(ex.name, group && group.name !== ex.name ? group.name : '', routineButton(ex, saved.has(idx), true))}
     <p class="ex-desc">${ex.desc}</p>
-    ${ex.variants?.length > 1 ? `<div class="ex-var"><span>${ex.varLabel || 'Variante'}</span><div class="tc-chips">${ex.variants.map((v) => `<button data-var="${v.id}" class="${v.id === variant.id ? 'on' : ''}" aria-pressed="${v.id === variant.id}">${v.label}</button>`).join('')}</div></div>` : ''}
-    ${ev ? `<div class="ex-tab" id="exTab">${tabSvg(ev, { title: ex.name })}</div><div class="tx-seek">
-        <button id="exListen" class="plain" aria-pressed="false">${ICON.play}<span>Escuchar</span></button>
-        <button id="txRepeat" class="plain" aria-pressed="false" title="Repetir el ejercicio sin límite"><b aria-hidden="true">∞</b> Bucle</button>
-        <button id="txHome" class="ib" aria-label="Volver a la primera nota" title="Volver a la primera nota">${ICON.undo}</button>
-        <input id="txCursor" type="range" min="0" value="0" aria-label="Nota inicial de la tablatura">
-        <span id="txReadout"></span>
-      </div>
-      <p class="tc-note">Tocá una nota para empezar desde ahí. ${tabLegend(src)}</p>` : ''}
+    ${!bySub && ex.variants?.length > 1 ? `<div class="ex-var"><span>${ex.varLabel || 'Variante'}</span><div class="tc-chips">${ex.variants.map((v) => `<button data-var="${v.id}" class="${v.id === variant.id ? 'on' : ''}" aria-pressed="${v.id === variant.id}">${v.label}</button>`).join('')}</div></div>` : ''}
+    ${hasTab ? '<div id="exTab"></div><p class="tc-note" id="exLegend" hidden></p>' : ''}
     <section class="ex-practice">
-      <div class="ex-tempo">
+      ${hasTab ? '' : `<div class="ex-tempo">
         <button class="ib" data-eb="-2" aria-label="Más lento">${ICON.minus}</button>
         <div class="mt-big"><b id="exBpm">${s.bpm}</b><span>bpm</span></div>
         <button class="ib" data-eb="2" aria-label="Más rápido">${ICON.plus}</button>
-      </div>
-      ${ex.subs ? `<div class="ex-subs" role="group" aria-label="Subdivisión del pulso"><span>Subdivisión</span><div class="tc-chips sm">${EX_SUBS.map(([n, name]) => `<button data-sub="${n}" class="${n === sub() ? 'on' : ''}" aria-pressed="${n === sub()}">${name}</button>`).join('')}</div></div>` : ''}
+      </div>`}
+      ${!hasTab && ex.subs ? `<div class="ex-subs" role="group" aria-label="Subdivisión del pulso"><span>Subdivisión</span><div class="tc-chips sm">${EX_SUBS.map(([n, name]) => `<button data-sub="${n}" class="${n === sub() ? 'on' : ''}" aria-pressed="${n === sub()}">${name}</button>`).join('')}</div></div>` : ''}
       <div class="ex-btns">
-        <button class="tc-play" id="exPlay" data-space aria-label="Metrónomo (espacio)">${ICON.play}${ICON.stop}<span>Metrónomo</span></button>
-        ${ex.minutes ? `<button class="plain" id="exTimer" aria-label="Cronómetro de ${timerLabel}"><span id="exTimerTxt">Cronómetro · ${timerLabel}</span></button>` : ''}
+        <button class="tc-play" id="exPlay" ${hasTab ? '' : 'data-space'}>${ICON.play}${ICON.stop}<span>Metrónomo</span></button>
+        ${ex.minutes ? `<button class="plain" id="exTimer" aria-pressed="false"><span id="exTimerTxt">Cronómetro · ${timerLabel}</span></button>` : ''}
         <label class="sw" id="exSubWrap"><input type="checkbox" id="exSub" ${s.subClick ? 'checked' : ''}><span>Marcar <span id="exSubName"></span></span></label>
       </div>
       <div class="ex-log">
@@ -819,24 +820,27 @@ function viewExercise(id) {
     </nav>
   </div>`;
   const $ = (q) => root.querySelector('#' + q);
-  bindSheets(root.querySelector('.tc-ex'));
-  bindRoutine(root.querySelector('.tc-ex'));
+  const container = root.querySelector('.tc-ex');
+  bindRoutine(container);
 
   let timerEnd = null;
   let timerIv = null;
   const fmt = (ms) => { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
   function sync() {
-    $('exBpm').textContent = s.bpm;
+    if (!hasTab) $('exBpm').textContent = s.bpm;
     $('exRec').innerHTML = s.best ? `<div><small>Récord limpio</small><b>${s.best} bpm</b>${s.last ? `<small>${s.last.split('-').reverse().join('/')}</small>` : ''}</div>${sparkline(s.log, s.best)}` : '<small>Todavía sin registro: marcá "Salió limpio" cuando lo toques sin errores.</small>';
     $('exPlay').classList.toggle('playing', metro.running);
     $('exPlay').setAttribute('aria-pressed', String(metro.running));
-    $('exPlay').querySelector('span').textContent = metro.running ? 'Parar' : 'Metrónomo';
+    $('exPlay').querySelector('span').textContent = metro.running ? 'Parar metrónomo' : hasTab ? `Solo metrónomo · ${s.bpm} bpm` : 'Metrónomo';
     $('exSubWrap').hidden = sub() === 1;
     $('exSubName').textContent = subName(sub()).toLowerCase() || 'subdivisión';
-    if ($('exTimer')) {
-      $('exTimer').classList.toggle('on', !!timerEnd);
-      $('exTimerTxt').textContent = timerEnd ? `Quedan ${fmt(Math.max(0, timerEnd - Date.now()))}` : `Cronómetro · ${timerLabel}`;
-    }
+    syncTimer();
+  }
+  function syncTimer() {
+    if (!ex.minutes) return;
+    $('exTimer').classList.toggle('on', !!timerEnd);
+    $('exTimer').setAttribute('aria-pressed', String(!!timerEnd));
+    $('exTimerTxt').textContent = timerEnd ? `Quedan ${fmt(Math.max(0, timerEnd - Date.now()))}` : `Cronómetro · ${timerLabel}`;
   }
   function stopTimer() { clearInterval(timerIv); timerIv = null; timerEnd = null; }
   cleanup.push(stopTimer);
@@ -844,128 +848,100 @@ function viewExercise(id) {
     if (!timerEnd) return;
     if (Date.now() >= timerEnd) {
       stopTimer(); metro.stop();
-      audio.playChord([72, 76, 79, 84], { dur: 1.2 });
+      trackChord([72, 76, 79, 84], audio.getCtx().currentTime + .03, 1.2);
       toast(`¡Listo! ${timerLabel} cumplido${ex.minutes === 1 ? '' : 's'}.`);
     }
-    if ($('exBpm')) sync();
+    syncTimer();
   }
   const setBpm = (v) => { s.bpm = Math.max(30, Math.min(300, v)); save(); metro.set({ bpm: s.bpm }); sync(); };
+  let player = null, lastSource = hasTab ? 'tab' : 'metro';
+  const box = $('exTab');
   function startMetro() {
-    metro.set({ bpm: s.bpm, beats: 4, unit: 4, sub: s.subClick ? sub() : 1, accents: defaultAccents(4, 4), click: true, gap: { on: false, play: 2, mute: 2 }, trainer: { on: false, step: 4, every: 4, max: 300, mode: 'up' } });
+    lastSource = 'metro';
+    stopHoja();
+    stopAccompaniment();
+    // El mismo reloj marca los pulsos y las subdivisiones. Retenemos cada
+    // clic anticipado para poder cancelarlo al tocar una nota de la hoja.
+    metro.set({ bpm: s.bpm, beats: 4, unit: 4, sub: s.subClick ? sub() : 1, accents: defaultAccents(4, 4), click: false, gap: { on: false, play: 2, mute: 2 }, trainer: { on: false, step: 4, every: 4, max: 300, mode: 'up' } });
     metro.start();
   }
+  hooks.onBeat = (beat, part, bar, when) => {
+    trackBacking(audio.clickAt(when, part ? 'sub' : beat ? 'beat' : 'accent', metro.cfg.volume));
+  };
   hooks.onStop = () => { stopTimer(); sync(); };
-  // Escucha por columnas. El mismo índice sirve para acordes, pulsación, teclado y cursor.
-  const exTab = $('exTab');
-  const playable = ev?.map((v, i) => v.bar ? null : i).filter((i) => i !== null);
-  let cursor = 0, playing = false, repeat = false;
-  let scheduler = null, flashes = [], sources = [];
-  function position(at, follow = true) {
-    cursor = at;
-    $('txCursor').value = at;
-    $('txReadout').textContent = `${at + 1} / ${playable.length}`;
-    exTab.querySelectorAll('.on').forEach((el) => el.classList.remove('on'));
-    const nodes = exTab.querySelectorAll(`[data-i="${playable[at]}"]`);
-    nodes.forEach((el) => el.classList.add('on'));
-    const x = Number(nodes[0].getAttribute('x'));
-    if (follow && (x < exTab.scrollLeft + 16 || x > exTab.scrollLeft + exTab.clientWidth - 24)) {
-      exTab.scrollLeft = Math.max(0, x - exTab.clientWidth * .22);
+  function startTab(source) {
+    lastSource = source;
+    if (metro.running) metro.stop();
+    stopAccompaniment();
+  }
+  bindSheets(container, { onStart: () => startTab('sheet') });
+  hooks.onSpace = () => {
+    const sheet = lastSource === 'sheet' && container.querySelector('.sh-body:not([hidden]) [data-hj-play]');
+    if (metro.running || lastSource === 'metro') $('exPlay').click();
+    else if (sheet) sheet.click();
+    else if (player) player.toggle();
+    else $('exPlay').click();
+  };
+  function setSub(n) {
+    s.sub = n;
+    if (bySub) s.variant = String(n);
+    save();
+    if (metro.running) metro.set({ sub: s.subClick ? sub() : 1 });
+    sync();
+    if (bySub && variant.sub !== n) {
+      // Esperar a que termine el evento del control antes de sustituirlo.
+      queueMicrotask(() => {
+        if (!player || s.sub !== n || variant.sub === n) return;
+        const resume = player.playing;
+        variant = ex.variants.find(v => v.sub === n);
+        drawTab();
+        box.querySelector(`[data-hj-sub="${n}"]`)?.focus({ preventScroll: true });
+        if (resume) player.play();
+      });
     }
   }
-  function stopListen() {
-    if (!exTab) return;
-    clearInterval(scheduler);
-    flashes.forEach(clearTimeout);
-    sources.forEach((src) => src.stop());
-    flashes = [];
-    sources = [];
-    playing = false;
-    $('exListen').setAttribute('aria-pressed', false);
-    $('exListen').innerHTML = ICON.play + '<span>Escuchar</span>';
+  function drawTab() {
+    const initialMode = player?.mode, initialClicks = player?.clicks;
+    player?.destroy();
+    const src = variant?.tab || ex.tab;
+    const ev = parseTab(localizeTab(src));
+    const legend = tabLegend(src);
+    $('exLegend').textContent = legend;
+    $('exLegend').hidden = !legend;
+    player = mountTab(box, {
+      title: ex.name, exercise: ex.id, variant: variant?.id, events: ev, bpm: s.bpm, sub: sub(),
+      initialMode, initialClicks,
+      onTempo: setBpm, onSub: setSub, onStart: () => startTab('tab'),
+    });
   }
-  function listen() {
-    if (!exTab) return;
-    stopListen();
-    stopHoja();
-    playing = true;
-    $('exListen').setAttribute('aria-pressed', true);
-    $('exListen').innerHTML = ICON.stop + '<span>Parar</span>';
-    const ctx = audio.getCtx();
-    const list = tabNotes(ev, sub());
-    let i = cursor;
-    let t = ctx.currentTime + .08;
-    // Anticipar solo el tramo inmediato permite cambiar el tempo sin tener que reiniciar.
-    function schedule() {
-      if (t < ctx.currentTime - .1) t=ctx.currentTime+.02;
-      while (t < ctx.currentTime + .12) {
-        if (i >= list.length) {
-          if (repeat) i = 0;
-          else {
-            if (t <= ctx.currentTime) { stopListen(); position(0); }
-            return;
-          }
-        }
-        const at = i++, n = list[at];
-        const dur = n.dur * 60 / s.bpm;
-        if (n.midis.length) sources.push(...audio.chordAt(n.midis, t, dur * 1.4, .012, n.midis.length > 1 ? .5 : .85));
-        flashes.push(setTimeout(() => position(at), Math.max(0, (t - ctx.currentTime) * 1000)));
-        if (flashes.length > 64) flashes.splice(0, 32);
-        if (sources.length > 256) sources.splice(0, 64);
-        t += dur;
-      }
-    }
-    scheduler = setInterval(schedule, 25);
-    schedule();
+  if (hasTab) {
+    drawTab();
+    cleanup.push(() => { player?.destroy(); player = null; });
   }
-  if (exTab) {
-    cleanup.push(stopListen);
-    const svg = exTab.querySelector('svg');
-    playable.forEach((i) => {
-      const x = Number(svg.querySelector(`.tb-n[data-i="${i}"]`).getAttribute('x'));
-      const hit = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      hit.setAttribute('x', x - 14);
-      hit.setAttribute('width', 28);
-      hit.setAttribute('height', '100%');
-      hit.setAttribute('data-i', i);
-      hit.classList.add('tx-hit');
-      svg.append(hit);
-    });
-    exTab.addEventListener('click', (e) => {
-      if (!e.target.matches('.tx-hit')) return;
-      position(playable.indexOf(Number(e.target.dataset.i)), false);
-      listen();
-    });
-    $('txHome').onclick = () => {
-      position(0);
-      if(playing) listen();
-    };
-    $('txCursor').max = playable.length - 1;
-    $('txCursor').addEventListener('input', (e) => {
-      position(Number(e.target.value));
-      if (playing) listen();
-    });
-    $('txRepeat').addEventListener('click', (e) => {
-      repeat = !repeat;
-      e.currentTarget.setAttribute('aria-pressed', String(repeat));
-    });
-    root.querySelector('.sheets')?.addEventListener('click', (e) => {
-      if (e.target.closest('.sh-play,[data-hj-play],.hj-row,.hj-neck')) stopListen();
-    },true);
-    position(0);
-  }
-  root.querySelector('.tc-ex').addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.var) { s.variant = b.dataset.var; save(); stopAll(); stopHoja(); redraw('[data-var].on'); return; }
-    if (b.dataset.sub) {
-      s.sub = Number(b.dataset.sub); save();
-      root.querySelectorAll('.ex-subs button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+  container.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.closest('.hj-player,.sheets')) return;
+    if (b.dataset.var) {
+      if (b.dataset.var === variant.id) return;
+      variant = ex.variants.find(v => v.id === b.dataset.var);
+      s.variant = variant.id;
+      save();
+      container.querySelectorAll('[data-var]').forEach(x => {
+        x.classList.toggle('on', x === b);
+        x.setAttribute('aria-pressed', String(x === b));
+      });
+      drawTab();
       if (metro.running) metro.set({ sub: s.subClick ? sub() : 1 });
-      if (playing) listen();
-      sync(); return;
+      sync();
+      return;
+    }
+    if (b.dataset.sub) {
+      setSub(Number(b.dataset.sub));
+      root.querySelectorAll('.ex-subs button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+      return;
     }
     if (b.dataset.eb) setBpm(s.bpm + Number(b.dataset.eb));
-    else if (b.id === 'exPlay') { if (metro.running) { metro.stop(); stopTimer(); } else startMetro(); sync(); }
-    else if (b.id === 'exListen') { if (playing) stopListen(); else listen(); }
+    else if (b.id === 'exPlay') { if (metro.running) metro.stop(); else startMetro(); sync(); }
     else if (b.id === 'exTimer') {
       if (timerEnd) { stopTimer(); metro.stop(); }
       else { if (!metro.running) startMetro(); timerEnd = Date.now() + ex.minutes * 60000; timerIv = setInterval(tickTimer, 250); }

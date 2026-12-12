@@ -4,6 +4,7 @@ import { ICON, prefs, esc, store } from './ui.js';
 import { OPEN_MIDI, PREF, notePc, noteName, transpose, parseNote, chordById, ivSemis } from './theory.js';
 import { EXERCISES } from './tecnica-ejercicios.js';
 import { parseTab } from './tecnica-tab.js';
+import { mountTab } from './hoja.js';
 import { createMetronome, tapper } from './tecnica-metro.js';
 import { PILARES } from './pilares.js';
 import { parseChord, chordSym } from './pilares-view.js';
@@ -26,9 +27,11 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
     onComplete?.();
   };
   const lab = document.createElement('div');
-  lab.className = 'ear-lab';
+  lab.className = chapterId === 'p5' ? 'ear-lab' : 'ear-lab ear-ui';
   el.replaceChildren(lab);
-  const cleanup = chapterId === 'p3' ? circle(lab, sectionIndex, complete) : playAlong(lab, chapterId === 'p5', sectionIndex, complete);
+  const cleanup = chapterId === 'p3' ? circle(lab, sectionIndex, complete)
+    : chapterId === 'p5' ? guidedTab(lab, sectionIndex, complete)
+    : playAlong(lab, complete);
   const dispose = () => { cleanup(); lab.remove(); };
   dispose.pause = cleanup.pause || audio.hush;
   return dispose;
@@ -222,24 +225,48 @@ function fragment(section) {
   const [id,title,tips] = patterns[section];
   const ex = EXERCISES.find(x=>x.id===id);
   const source = parseTab(ex.tab || ex.variants[0].tab).filter(ev=>!ev.bar);
-  const notes = source.slice(0,section === 5 ? 7 : 8).map((ev,i)=>{
-    const {s,f} = ev.notes[0];
-    const attack = ev.tech ? ev.tech.toUpperCase() : ev.mark ? (ev.mark === 'D' ? '↓':'↑') : (i%2?'↑':'↓');
-    return {s,f,attack, midi:OPEN_MIDI[s]+f};
-  });
-  if (section === 5) notes.push({rest:true});
-  return {id,title,tips,notes};
+  // La guía marca púa alternada cuando la hoja no indica ataque ni ligado.
+  const events = source.slice(0,section === 5 ? 7 : 8).map((ev,i) =>
+    ev.tech || ev.mark ? ev : {...ev,mark:i%2 ? 'U' : 'D'});
+  if (section === 5) events.push({rest:true,notes:[],mark:'',tech:'',ann:null,sub:null});
+  return {id,title,tips,events};
 }
-function strings(notes) {
-  const sign = {H:'ligado ascendente',P:'ligado descendente','↓':'púa hacia abajo','↑':'púa hacia arriba'};
-  return `<div class="ear-strings" role="group" aria-label="Tablatura. Dos notas por pulso.">
-    <div class="ear-tuning">${spots(6,i=>`<span>${i+1}ª</span>`)}</div>
-    ${notes.map((n,i)=>`<button data-step-lab="${i}" aria-label="${i+1}. ${n.rest?'Silencio':`Cuerda ${n.s}, traste ${n.f}, ${sign[n.attack]}`}">
-      <small>${n.rest?'·':n.attack}</small>
-      ${spots(6,j=>`<span>${n.s===j+1?`<b>${n.f}</b>`:''}</span>`)}
-      <small>${i%2 ? '+' : i/2+1}</small>
-    </button>`).join('')}
-  </div>`;
+function guidedTab(lab,section,complete) {
+  const tab = fragment(section);
+  const bpm = Number(store.get('lab.tempo',80)) || 80;
+  lab.innerHTML = `<div class="ear-ui">
+      <div class="ear-title">
+        <h3>${tab.title}</h3>
+        <a href="#/tecnica/ejercicios/${tab.id}">Ejercicio completo ${ICON.next}</a>
+      </div>
+      <p class="ear-tip">${tab.tips}</p>
+    </div>
+    <div data-guided-tab></div>
+    <div class="ear-ui">
+      <div class="ear-legend">⊓ púa abajo · V púa arriba · h ligado ascendente · p ligado descendente</div>
+      <button class="ear-signed" hidden>${ICON.check} Toqué el patrón</button>
+      <p class="ear-status" role="status" hidden></p>
+    </div>`;
+  const box = lab.querySelector('[data-guided-tab]');
+  const confirm = lab.querySelector('.ear-signed');
+  const status = lab.querySelector('.ear-status');
+  let signed = false;
+  const player = mountTab(box, {
+    title:tab.title, exercise:tab.id, variant:EXERCISES.find(x=>x.id===tab.id)?.variants?.[0]?.id, events:tab.events, mode:'alternar', bpm, sub:2,
+    onTempo:value => store.set('lab.tempo',value),
+    onComplete:() => { if (!signed) confirm.hidden = false; },
+  });
+  confirm.onclick = () => {
+    if (signed || confirm.hidden) return;
+    signed = true;
+    confirm.hidden = true;
+    status.hidden = false;
+    status.textContent = 'Práctica registrada.';
+    complete();
+  };
+  const cleanup = () => player.destroy();
+  cleanup.pause = () => player.pause();
+  return cleanup;
 }
 
 // En la guía de improvisación, la tercera distingue al acorde mayor del menor.
@@ -259,24 +286,22 @@ function backingTracks() {
     chords: b.ch.map(chordInfo),
   }));
 }
-function playAlong(lab,technique,section,complete) {
-  const tab = technique && fragment(section);
-  const tracks = !technique && backingTracks();
-  let harmony = tracks && tracks[0].chords;
+function playAlong(lab,complete) {
+  const tracks = backingTracks();
+  let harmony = tracks[0].chords;
   let bar = 0, finished = false, looping = false, solo = false;
   let lastMeasure = 0, lastAllowed = 0;
   const get = selector => lab.querySelector(selector);
   const limit = n => Math.min(160,Math.max(40,Math.round(n)));
   const bpm = limit(Number(store.get('lab.tempo',80))||80);
-  const intro = tab ? 'Cuatro pulsos de entrada. Tocá una vuelta con la guía y otra solo con el metrónomo.' : 'Cuatro pulsos de entrada y dos vueltas sobre la progresión.';
+  const intro = 'Cuatro pulsos de entrada y dos vueltas sobre la progresión.';
   lab.innerHTML = `<div class="ear-title">
-    <h3>${tab ? tab.title : 'Improvisá sobre la base'}</h3>
-    ${tab ? `<a href="#/tecnica/ejercicios/${tab.id}">Ejercicio completo ${ICON.next}</a>` :
-      `<select aria-label="Base armónica">${tracks.map((t,i)=>`<option value="${i}">${esc(t.name)}</option>`).join('')}</select>`}
+      <h3>Improvisá sobre la base</h3>
+      <select aria-label="Base armónica">${tracks.map((t,i)=>`<option value="${i}">${esc(t.name)}</option>`).join('')}</select>
     </div>
-    <p class="ear-tip">${tab ? tab.tips : 'Al cambiar de acorde, aterrizá en su tercera. Después, probá unir las terceras con una frase propia.'}</p>
-    ${tab ? strings(tab.notes) : '<div class="ear-bars" role="group" aria-label="Progresión armónica"></div>'}
-    <div class="ear-legend">${tab ? '↓ ↑ púa · H ligado ascendente · P ligado descendente' : 'Tocá un compás para escuchar el acorde. La tercera está en naranja.'}</div>
+    <p class="ear-tip">Al cambiar de acorde, aterrizá en su tercera. Después, probá unir las terceras con una frase propia.</p>
+    <div class="ear-bars" role="group" aria-label="Progresión armónica"></div>
+    <div class="ear-legend">Tocá un compás para escuchar el acorde. La tercera está en naranja.</div>
     <div class="ear-live"></div>
     <div class="ear-playback">
       <div class="ear-transport">
@@ -296,7 +321,7 @@ function playAlong(lab,technique,section,complete) {
       <div class="ear-pulse" aria-hidden="true">${spots(4,()=>'<i></i>')}</div>
       <p class="ear-status" role="status">${intro}</p>
     </div>
-    <button class="ear-signed" hidden>${ICON.check} ${tab ? 'Toqué el patrón' : 'Improvisé sobre la base'}</button>`;
+    <button class="ear-signed" hidden>${ICON.check} Improvisé sobre la base</button>`;
   const status = get('.ear-status'), control = get('.ear-start'), confirm = get('.ear-signed');
   const loop = get('.ear-loop'), slider = get('input'), tap = get('[data-tap]');
   const isolate = get('.ear-solo');
@@ -307,11 +332,6 @@ function playAlong(lab,technique,section,complete) {
     if (current) b.setAttribute('aria-current','true');
     else b.removeAttribute('aria-current');
   });
-  function noteAt(i) {
-    const n = tab.notes[i];
-    setStep(i);
-    get('.ear-live').textContent = n.rest ? 'Silencio' : `${name(PREF[n.midi%12])} · cuerda ${n.s} · ${n.f?'traste '+n.f:'al aire'}`;
-  }
   function showBar(i) {
     bar = i;
     setStep(i);
@@ -326,15 +346,14 @@ function playAlong(lab,technique,section,complete) {
   function updateLoop() {
     loop.setAttribute('aria-pressed',String(looping));
     isolate.setAttribute('aria-pressed',String(solo));
-    isolate.title = tab ? 'Repetir solo la guía' : `Repetir solo el compás ${bar+1}`;
-    isolate.textContent = tab ? 'Solo guía' : `Solo compás ${bar+1}`;
+    isolate.title = `Repetir solo el compás ${bar+1}`;
+    isolate.textContent = `Solo compás ${bar+1}`;
   }
   function pattern() {
-    if (tab) return noteAt(0);
     get('.ear-bars').innerHTML = harmony.map((ch,j)=>`<button data-step-lab="${j}" aria-label="Compás ${j+1}, ${ch.symbol}"><small>${j+1}</small>${ch.symbol}</button>`).join('');
     showBar(0);
   }
-  keyNavigation(lab,'[data-step-lab]',tab ? 1 : 4);
+  keyNavigation(lab,'[data-step-lab]',4);
 
   // En bucles largos conservamos solo las fuentes de audio que siguen activas.
   const sources = new Set();
@@ -347,7 +366,7 @@ function playAlong(lab,technique,section,complete) {
     sources.clear();
     audio.hush();
   }
-  const count = () => tab ? 1 : harmony.length;
+  const count = () => harmony.length;
   const ended = measure => !looping && measure > lastAllowed;
   const currentBar = measure => solo ? bar : (measure-1)%count();
   const metro = createMetronome({
@@ -355,20 +374,7 @@ function playAlong(lab,technique,section,complete) {
       if (ended(measure)) return;
       if (!sub) track(audio.clickAt(when,beat?'beat':'accent',.42));
       if (!solo && !measure) return;
-      if (tab && (solo || measure%2 === 1)) {
-        const n=tab.notes[beat*2+sub];
-        if (!n.rest) {
-          const src = audio.noteAt(n.midi,when,duration/8);
-          const gain = audio.getCtx().createGain();
-          // El ejemplo usa corcheas cortas. Apagamos antes del ataque siguiente.
-          gain.gain.setValueAtTime(.75,when);
-          gain.gain.setTargetAtTime(0,when+duration/8-.04,.009);
-          src.disconnect();
-          src.connect(gain).connect(audio.out());
-          src.stop(when+duration/8);
-          track(src);
-        }
-      } else if (!tab && !beat && !sub) {
+      if (!beat && !sub) {
         const ch=harmony[currentBar(measure)];
         audio.pianoChordAt(ch.midis,when,duration-.06);
       }
@@ -384,32 +390,26 @@ function playAlong(lab,technique,section,complete) {
       if (!solo && !beat && !sub) {
         const turn = Math.ceil(measure/count());
         const label = `Vuelta ${turn}${looping ? '' : ' de '+lastAllowed/count()}`;
-        if (tab) status.textContent = label + (measure%2 ? ' · Tocá con la guía.' : ' · Ahora seguí el pulso sin la guía.');
-        else {
-          showBar(currentBar(measure));
-          status.textContent = `${label} · Compás ${bar+1} de ${count()}`;
-        }
+        showBar(currentBar(measure));
+        status.textContent = `${label} · Compás ${bar+1} de ${count()}`;
       }
-      if (tab) noteAt(beat*2+sub);
     },
   });
-  metro.set({bpm, sub:tab?2:1,click:false});
-  const normalLabel = ICON.play + (tab ? ' Practicar' : ' Tocar base');
+  metro.set({bpm, sub:1,click:false});
+  const normalLabel = ICON.play + ' Tocar base';
   function stop(end=false) {
     metro.stop();
     stopSources();
     pulse.forEach(p=>p.classList.remove('lit'));
     control.innerHTML = solo ? ICON.play + ' Tocar' : normalLabel;
     updateLoop();
-    status.textContent = !end ? readyLabel() : tab ? '¿Mantuviste el pulso sin la guía? Podés bajar el tempo y repetir.' : '¿Lograste seguir los cambios de acorde? Probá otra frase sobre la misma base.';
+    status.textContent = !end ? readyLabel() : '¿Lograste seguir los cambios de acorde? Probá otra frase sobre la misma base.';
     confirm.hidden = !end || finished;
   }
   function readyLabel() {
-    if (solo) return tab ? 'Tocá con la guía en cada vuelta.' :
-      `Compás ${bar+1} en bucle · Tocá otro compás para cambiar.`;
+    if (solo) return `Compás ${bar+1} en bucle · Tocá otro compás para cambiar.`;
     if (!looping) return intro;
-    return tab ? 'Cuatro pulsos de entrada. Alterná una vuelta con guía y otra solo con el metrónomo.' :
-      'Cuatro pulsos de entrada y la progresión en bucle.';
+    return 'Cuatro pulsos de entrada y la progresión en bucle.';
   }
   function start() {
     // El ensayo aislado comienza en el primer pulso. La secuencia completa
@@ -421,8 +421,7 @@ function playAlong(lab,technique,section,complete) {
     confirm.hidden = true;
     pulse.forEach(p=>p.classList.remove('lit'));
     control.innerHTML = ICON.stop + ' Detener';
-    if (tab) noteAt(0);
-    else if (!solo) showBar(0);
+    if (!solo) showBar(0);
     updateLoop();
     status.textContent = solo ? readyLabel() : 'Prepará la guitarra.';
     metro.start();
@@ -477,25 +476,21 @@ function playAlong(lab,technique,section,complete) {
       flash = setTimeout(()=>tap.classList.remove('ear-playing'),170);
     } else if (b.matches('[data-step-lab]')) {
       const i = Number(b.dataset.stepLab);
-      if (!tab && solo) {
+      if (solo) {
         showBar(i);
         start();
         return;
       }
       if (metro.running) stop();
       else stopSources();
-      if (tab) {
-        noteAt(i);
-        if (!tab.notes[i].rest) track(audio.noteAt(tab.notes[i].midi,audio.getCtx().currentTime+.01,.4,.85));
-      } else {
-        showBar(i); audio.pianoChord(harmony[i].midis);
-      }
+      showBar(i);
+      audio.pianoChord(harmony[i].midis);
     } else if (b.matches('[data-tone-lab]')) {
       const n = harmony[bar].notes[Number(b.dataset.toneLab)];
       track(audio.noteAt(OPEN_MIDI[2]+pc(notePc(n)-OPEN_MIDI[2]),audio.getCtx().currentTime+.01,.4,.85));
     }
   };
-  if (!tab) get('select').onchange = e => {
+  get('select').onchange = e => {
     if (solo) looping = solo = false;
     stop();
     harmony = tracks[Number(e.target.value)].chords;

@@ -5,6 +5,7 @@ import { midiOf, parseNote, notePc, noteName, transpose, ivSemis, scaleById, cho
 import { posMarks, modePos, arpMarks, chordShape, chordFret, chordName } from './figuras.js';
 import { PILARES } from './pilares.js';
 import { attachNeck, neckButton } from './mastil.js';
+import { handButton, bindHand } from './mano.js';
 import * as audio from './audio.js';
 
 const nn = note => noteName(note, prefs.notation);
@@ -21,10 +22,10 @@ const voicing = ([r, type], s) => {
 function round({ root, type, s, marks, steps, title, goal, why, base, color, scale }) {
   const tonic = parseNote(root);
   const formula = (scale ? scaleById(type) : chordById(type)).intervals;
-  const points = marks.map(({ s, f }) => {
+  const points = marks.map(({ s, f, d }) => {
     const midi = midiOf(s, f);
     const iv = formula.find(x => ivSemis(x) === mod(midi-notePc(tonic)));
-    return { s, f, midi, iv, name: nn(transpose(tonic, iv)), color: iv === color };
+    return { s, f, d: f === 0 ? 0 : d, midi, iv, name: nn(transpose(tonic, iv)), color: iv === color };
   }).sort((a,b) => a.midi-b.midi);
   const start = points.find(p => p.s === s && p.iv === '1').midi;
   const path = steps.map(i => points.find(p => p.midi === start + (i === formula.length ? 12 : ivSemis(formula[i]))));
@@ -242,11 +243,12 @@ function neck(r) {
 
 const speeds = [.5,.75,1,1.25,1.5];
 const describe = p => p.name+' · '+position(p)+' · grado '+pretty(p.fromBase || p.iv);
+const handStep = ({s, f, d, name}) => ({notes:[{s, f, d, name}]});
 const repeatIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 3 8"/></svg>';
 
 export function mountExercise(el, chapterId, sectionIndex, onComplete) {
   let variation=0, rounds=fretboardRounds(chapterId,sectionIndex), number=0, cursor=0;
-  let spatial, root, board, sequence, status, transport, replay, next, help, trace, practice;
+  let spatial, hand, root, board, sequence, status, transport, replay, next, help, trace, practice;
   let guided=true, labels='notes', done=false, marked=false, free=false;
   let playing=false, looping=false, audition=-1, picked=null;
   let speed=store.get('taller.speed',1);
@@ -319,6 +321,10 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
     const target=free || sample ? null : r.path[cursor];
     const miss=picked && !done && !free ? picked : null;
     const active=sample || (!miss && picked);
+    // Al escuchar seguimos el audio. Sin guía queda visible la última nota tocada.
+    if (sample) hand.show(audition);
+    else if (picked) hand.show(handStep(picked));
+    else hand.show(guided && target ? cursor : Math.max(0, cursor-1));
     const touched=new Set(r.path.slice(0,cursor));
     r.points.forEach((p,i)=>{
       const b=board[i];
@@ -396,6 +402,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
 
   function show() {
     spatial?.destroy(); spatial=null;
+    hand?.destroy();
     const r=current();
     cursor=0; done=false; free=false; looping=false; guided=number===0; labels=number===2?'hidden':'notes';
     const steps=r.path.map((p,i)=>{
@@ -418,7 +425,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
         <div class="wk-options" role="group" aria-label="Opciones de práctica">
           <button type="button" data-act="free" aria-pressed="false">Ensayo libre</button>
           <button type="button" data-act="hint" title="Señalar la próxima nota">${hint}Guía</button>
-          ${neckButton}
+          ${neckButton}${handButton}
         </div>
       </div>
       <ol class="wk-path" data-length="${r.path.length}" aria-label="Escuchá cada paso de la secuencia">${steps}</ol>
@@ -455,6 +462,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
       if(playing) sound(Math.max(audition,0));
     };
     spatial=attachNeck({button:get('[data-neck3d]'),flat:get('.wk-neck'),scope:'guided',points:r.points,onPick:select});
+    hand=bindHand(get('[data-hand]'), get('.wk-neck'), r.path.map(handStep));
     update();
   }
 
@@ -473,7 +481,11 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
         if(!looping && playing) stop();
         break;
       case 'base': stop(); track(...audio.playChord(current().backing)); break;
-      case 'hint': guided=!guided; update(); break;
+      case 'hint':
+        guided=!guided;
+        if(guided) picked=null;
+        update();
+        break;
       case 'free': stop(); free=!free; update(); break;
       case 'reset':
         stop(); cursor=0; done=false; update();
@@ -497,6 +509,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
   const dispose = ()=>{
     stop();
     spatial?.destroy();
+    hand?.destroy();
     el.removeEventListener('click',handle);
     globalThis.document?.removeEventListener('visibilitychange',onVisibility);
     globalThis.window?.removeEventListener('pagehide',stop);
