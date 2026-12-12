@@ -20,28 +20,28 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400&family=Inter:wght@400;500;600;700;800;900&family=Oswald:wght@300;700&family=Questrial&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="shell.css">
-<link rel="stylesheet" href="teoria.css">
-<link rel="stylesheet" href="tecnica.css">
-<link rel="stylesheet" href="polish.css">
-<link rel="stylesheet" href="capitulos.css">
-<link rel="stylesheet" href="pilares.css">
-<link rel="stylesheet" href="astra.css">
-<link rel="stylesheet" href="portada.css">
-<link rel="stylesheet" href="lectura.css">
-<link rel="stylesheet" href="taller.css">
-<link rel="stylesheet" href="laboratorio.css">
-<link rel="stylesheet" href="biblioteca.css">
-<link rel="stylesheet" href="estudio.css">
-<link rel="stylesheet" href="practica.css">
-<link rel="stylesheet" href="tema.css">
-<link rel="stylesheet" href="tema-estudio.css">
-<link rel="stylesheet" href="mastil.css">
-<link rel="stylesheet" href="explorar.css">
-<link rel="stylesheet" href="anclajes.css">
-<link rel="stylesheet" href="reproductor.css">
-<link rel="stylesheet" href="recorrido.css">
+<link rel="stylesheet" href="app.css?v=e098a0aa49ca">
+<link rel="stylesheet" href="shell.css?v=256986d4f9cd">
+<link rel="stylesheet" href="teoria.css?v=211e843a784a">
+<link rel="stylesheet" href="tecnica.css?v=f68cf29f0639">
+<link rel="stylesheet" href="polish.css?v=34223b88eb5f">
+<link rel="stylesheet" href="capitulos.css?v=8383e53a2858">
+<link rel="stylesheet" href="pilares.css?v=8df6a97d31b6">
+<link rel="stylesheet" href="astra.css?v=1d4fe5832314">
+<link rel="stylesheet" href="portada.css?v=a92ff33b2fe9">
+<link rel="stylesheet" href="lectura.css?v=c9ee4c2616fe">
+<link rel="stylesheet" href="taller.css?v=dc8394610b4c">
+<link rel="stylesheet" href="laboratorio.css?v=4b15c642d192">
+<link rel="stylesheet" href="biblioteca.css?v=f0814f5b831e">
+<link rel="stylesheet" href="estudio.css?v=f23babf17b51">
+<link rel="stylesheet" href="practica.css?v=e8bde215c957">
+<link rel="stylesheet" href="tema.css?v=17cc2100b391">
+<link rel="stylesheet" href="tema-estudio.css?v=903e524077a1">
+<link rel="stylesheet" href="mastil.css?v=ab3e12da7c8d">
+<link rel="stylesheet" href="explorar.css?v=b6d46370a9d4">
+<link rel="stylesheet" href="anclajes.css?v=537c0852e6c7">
+<link rel="stylesheet" href="reproductor.css?v=d286b6c8f070">
+<link rel="stylesheet" href="recorrido.css?v=bfd294949f8e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ff7134' d='M1 29 10 3h6L7 29zm10 0L20 3h6l-9 26zm12-16 3-10h6l-3 10z'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -211,6 +211,52 @@
 <div class="scrim" id="scrim" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-<script type="module" src="main.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "./arte.js": "./arte.js?v=604d9e6e9653",
+    "./audio.js": "./audio.js?v=237a259ca0dd",
+    "./buscar.js": "./buscar.js?v=0bfa6776cb3a",
+    "./capitulos.js": "./capitulos.js?v=f314ce041c2e",
+    "./diapason.js": "./diapason.js?v=4383d3d448da",
+    "./explorar.js": "./explorar.js?v=eff9e82f1857",
+    "./export.js": "./export.js?v=9efbef81a7ac",
+    "./figuras.js": "./figuras.js?v=f4e9c4b34f05",
+    "./guitar.js": "./guitar.js?v=c39eed54cf38",
+    "./hoja.js": "./hoja.js?v=908df6c78fc6",
+    "./hojas.js": "./hojas.js?v=ce56953d36c0",
+    "./icons.js": "./icons.js?v=cae4916ac76b",
+    "./info-sheet.js": "./info-sheet.js?v=d8a52c8d9a17",
+    "./laboratorio.js": "./laboratorio.js?v=7a187d56d52c",
+    "./lecciones.js": "./lecciones.js?v=95003540587f",
+    "./lib.js": "./lib.js?v=4c54ddbe0b1d",
+    "./logros.js": "./logros.js?v=845baec139d6",
+    "./mastil.js": "./mastil.js?v=551a283fe26c",
+    "./material.js": "./material.js?v=650322c56a21",
+    "./motion.js": "./motion.js?v=f23cdde1ff4f",
+    "./pilares-gen.js": "./pilares-gen.js?v=f3b64a3c2728",
+    "./pilares-view.js": "./pilares-view.js?v=c66b0265aa47",
+    "./pilares.js": "./pilares.js?v=701af0507345",
+    "./portada.js": "./portada.js?v=3f1b15d59194",
+    "./preview.js": "./preview.js?v=0a0a4a305066",
+    "./render.js": "./render.js?v=acff9c98f018",
+    "./taller.js": "./taller.js?v=229c4c12a313",
+    "./tecnica-chords.js": "./tecnica-chords.js?v=11cfdbf68c00",
+    "./tecnica-ejercicios.js": "./tecnica-ejercicios.js?v=451109a66de0",
+    "./tecnica-metro.js": "./tecnica-metro.js?v=66cf1e2a6598",
+    "./tecnica-tab.js": "./tecnica-tab.js?v=b5f8e437f448",
+    "./tecnica-vi.js": "./tecnica-vi.js?v=801ae0abcaf9",
+    "./tecnica.js": "./tecnica.js?v=01f4ad4db577",
+    "./teoria-engine.js": "./teoria-engine.js?v=bd2d0294ec28",
+    "./teoria-gen.js": "./teoria-gen.js?v=35ce64e3f0e1",
+    "./teoria.js": "./teoria.js?v=7f101a26466e",
+    "./theory.js": "./theory.js?v=0dbefbc6435c",
+    "./ui.js": "./ui.js?v=823204d183ec",
+    "./visor.js": "./visor.js?v=347e2f8c108a",
+    "./viz.js": "./viz.js?v=2bbe196b7e9f"
+  }
+}
+</script>
+<script type="module" src="main.js?v=725290275a04"></script>
 </body>
 </html>

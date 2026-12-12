@@ -152,6 +152,12 @@ export function showHome(root) {
     <footer class="credit">Pilares · Visualización del diapasón <span>Sebastián «Teté» Gallardo</span></footer>
   </div>`;
   const page = root.firstElementChild;
+  const previewLink=page.querySelector('.jump-bar a[href^="?prueba"]');
+  if(previewLink){
+    const url=new URL(location.href);
+    url.searchParams.set('prueba','1');
+    previewLink.href=url.href;
+  }
   const stopMetro = bindMetro(page.querySelector('.mini-metro'));
   const listen = page.querySelector('.listen'), message=page.querySelector('.heard');
   const loop=page.querySelector('.sample-loop');

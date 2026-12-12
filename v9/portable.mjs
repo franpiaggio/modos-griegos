@@ -26,6 +26,8 @@ const js = execFileSync(process.env.ESBUILD_BINARY_PATH || 'esbuild', [
 ], { cwd: dir, encoding: 'utf8', maxBuffer: 8 << 20 });
 
 const html = read('index.html')
+  .replace(/<script type="importmap">[\s\S]*?<\/script>/,'')
+  .replace(/(href="[^"]+\.css|src="main\.js)\?v=\w+"/g,'$1"')
   .replace(/<link [^>]*href="https?:[^>]+>|<script [^>]*src="https?:[^>]+><\/script>/g, '')
   .replace(/<link rel="stylesheet" href="([^"]+\.css)">/g, (_, css) => `<style>\n${read(css)}\n</style>`)
   .replace('<script type="module" src="main.js"></script>', () =>

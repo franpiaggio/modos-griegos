@@ -20,6 +20,10 @@ Desde la portada, **Diapasón 3D** abre un instrumento de seis cuerdas y 24 tras
 
 El botón de la barra alterna los temas claro y oscuro. En Configuración, **Sistema** sigue la apariencia del dispositivo. El cambio de tema mantiene la práctica abierta.
 
+## Actualizar la web
+
+Al editar JavaScript o CSS, ejecutá `node v9/versionar.mjs` antes de publicar. Actualiza las rutas del HTML con el hash de cada recurso. El comando `node v9/versionar.mjs --check` verifica que estén al día sin cambiar archivos.
+
 ## Uso local
 
 Desde la raíz del repositorio, iniciá un servidor local y abrí [Pilares](http://localhost:8080/v9/).
