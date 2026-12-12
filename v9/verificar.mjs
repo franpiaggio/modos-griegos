@@ -7,6 +7,8 @@ import { build, midiOf, notePc, parseNote, pcOf, ROOT_PCS } from './theory.js';
 import { prefs, store } from './ui.js';
 import { instrument } from './arte.js';
 import { fretboardRounds } from './taller.js';
+import { geometry, fret } from './diapason.js';
+import { windowFor } from './mastil.js';
 import { MATERIAL } from './material.js';
 
 globalThis.window = { addEventListener() {} };
@@ -68,6 +70,37 @@ for (const m of MATERIAL) {
   assert.ok(search.has(hojaHref(m)),m.id);
 }
 console.log(total,'lecciones,', rounds,'rondas,',MATERIAL.length,'hojas,', positions,'posiciones y', notes,'notas verificadas.');
+
+// Comprobar 0, 12 y 24, la proyección a ambas manos y el seguimiento de
+// una tablatura con más trastes que la ventana móvil.
+assert.equal(fret(12),324);
+assert.equal(fret(24),486);
+for (const [width,height] of [[274,201],[350,254],[760,320],[992,238]]) {
+  for (const turn of [-.5,-.18,0,.5]) for(const angle of [0,.54,.81]) {
+    for (let low=0;low<=20;low++) {
+      const options={width,height,low,high:low+4,turn,angle};
+      const normal=geometry(options), mirror=geometry({...options,left:true});
+      for(let f=low;f<=low+4;f++) for(let s=1;s<=6;s++) {
+        const [x,y]=normal.point(s,f);
+        const [mx,my]=mirror.point(s,f);
+        assert.ok(x>8 && x<width-8 && y>8 && y<height-8);
+        assert.ok(Math.abs(x+mx-width)<1e-6 && y===my);
+        if (s!==6) assert.ok(normal.point(s+1,f)[1]>y+12);
+        if (f<low+4) assert.ok(normal.point(s,f+1)[0]>x);
+      }
+    }
+  }
+}
+const points=Array.from({length:25},(_,index)=>({s:1,f:index,index}));
+let range=null;
+for (const i of [7,8,22,11,0,19,24,16,4]) {
+  const next=windowFor(points,[i],range,6);
+  assert.ok(next.low<=i && next.high>=i && next.high-next.low===5);
+  if(range && range.low<=i && i<=range.high) assert.deepEqual(range,next);
+  range=next;
+}
+console.log('Proyección, orientación y seguimiento del diapasón verificados.');
+
 if (process.argv[2]) {
   const html = readFileSync(process.argv[2], 'utf8');
   assert.doesNotMatch(html, /<link rel="stylesheet"|<script [^>]*src=/i);

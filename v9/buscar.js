@@ -59,7 +59,7 @@ export function initSearch() {
         else (e.target === input ? list.firstElementChild?.closest('a') : e.target.nextElementSibling)?.focus();
       }
       if (e.key === 'Enter' && e.target === input) list.querySelector('a')?.click();
-    } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && !document.querySelector('.vz:not([hidden]), #focus:not([hidden]), #settings:not([hidden])')) {
+    } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && !document.querySelector('#neckExplorer[open], .vz:not([hidden]), #focus:not([hidden]), #settings:not([hidden])')) {
       e.preventDefault(); open();
     }
   }, true);

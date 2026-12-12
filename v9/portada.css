@@ -32,9 +32,14 @@
 .string-key.plucked .wire{animation:ringOut .4s linear}
 @keyframes ringOut{0%,40%,80%{transform:translateY(-2px)}20%,60%{transform:translateY(2px)}100%{transform:none}}
 .heard{position:absolute;right:3%;bottom:8%;padding:8px 15px;background:#222326;border:1px solid #44454a;border-radius:9px;color:var(--ink);box-shadow:0 5px 25px #0004;font-weight:600;font-size:14px;pointer-events:none}
-.string-hint{position:absolute;right:1%;bottom:5%;color:#c2c2c6;font-size:13px;pointer-events:none}
-.heard:not([hidden]) + .string-hint{display:none}
-@media (max-width:990px){.string-hint{font-size:11px;bottom:2%}}
+.dashboard .open-explorer {
+  position:absolute;right:1%;bottom:5%;padding:10px 13px;gap:8px;border-radius:9px;
+  color:var(--ink);font-size:13px;font-weight:600;background:var(--panel);border:1px solid var(--line)
+}
+.dashboard .open-explorer:hover {color:var(--accent);border-color:currentColor}
+.dashboard .open-explorer .ico {width:17px;height:17px}
+.record .heard {bottom:calc(5% + 48px);right:1%}
+@media(max-width:990px){.dashboard .open-explorer{right:1%;bottom:3%;padding:9px;gap:6px;font-size:12px}}
 .studio{display:grid;grid-template-columns:minmax(0,1fr) 32%;gap:clamp(36px,5.4vw,80px);margin:34px 0 64px}
 .studio h2{font:700 24px/1.2 var(--ui);letter-spacing:-.035em}
 .course-head,.quick>h2 {display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:32px;margin-bottom:20px}

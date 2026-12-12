@@ -1,0 +1,128 @@
+/* Tema de pantalla. Los diagramas, la impresión y las exportaciones conservan
+   el papel y el código de colores del programa. */
+@media screen {
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f7f7f4;
+    --panel: #fff;
+    --soft: #ecece8;
+    --line: #d9dad6;
+    --ink: #1b1d21;
+    --muted: #585c62;
+    --faint: #65686d;
+    --accent: #b6400c;
+    --ring: #a9390a;
+    --ok: #14694b;
+    --bad: #b1223f;
+    --accent-soft: #fbe8dc;
+    --accent-hover: #96330a;
+    --body-text: #363a40;
+    --edge: #bfc1bc;
+    --float-shadow: 0 3px 8px #2b210e08, 0 18px 60px #2b210e1a;
+  }
+
+  /* Navegación y controles comunes */
+  [data-theme="light"] .top { background: #f7f7f4fa; border-color: var(--line); }
+  [data-theme="light"] .top .ib { color: var(--body-text); }
+  [data-theme="light"] .top .ib:hover { color: var(--ink); }
+  [data-theme="light"] .top .hand-btn { color: var(--ink); }
+  [data-theme="light"] .top .hand-btn[aria-pressed=true] {
+    background: var(--accent-soft); color: var(--accent); border-color: var(--accent);
+  }
+  @media (min-width:991px) {
+    [data-theme="light"] .top .hand-btn:not([aria-pressed=true]) { border-color: var(--line); }
+  }
+  @media (max-width:760px) {
+    [data-theme="light"] .tabs { background: #fff; }
+  }
+  :where([data-theme="light"]) :is(.ib, .plain):hover { border-color: var(--edge); }
+  [data-theme="light"] :where(.skip, .primary) { color: #fff; }
+  [data-theme="light"] .primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
+  [data-theme="light"] kbd { border-color: var(--line); }
+  [data-theme="light"] .toast { background: var(--ink); color: #fff; }
+  [data-theme="light"] .toast a { color: #ffb892; }
+  [data-theme="light"] .scrim, [data-theme="light"] #finder::backdrop { background: #201d183d; }
+  [data-theme="light"] :is(#settings, #finder) {
+    background: var(--panel); border-color: var(--line); box-shadow: var(--float-shadow);
+  }
+  [data-theme="light"] #findResults a:is(:focus, :hover),
+  [data-theme="light"] #finder:has(input:focus) #findResults a:first-child { background: var(--soft); }
+  [data-theme="light"] #findResults a:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+  [data-theme="light"] .seg button:is(.on, [aria-pressed=true], [aria-selected=true]) {
+    background: var(--panel); color: var(--ink);
+  }
+
+  /* Portada. Se retocan sólo los anillos exteriores del dibujo. */
+  [data-theme="light"] .instrument > g[pointer-events="none"] > g { stroke: #a76138; }
+  [data-theme="light"] .intro h1 { color: var(--ink); }
+  [data-theme="light"] :is(.intro p, .string-hint, .track-no) { color: var(--muted); }
+  [data-theme="light"] .selected .track-no { color: var(--accent); }
+  [data-theme="light"] .heard {
+    color: #fff; background: var(--ink); border-color: transparent; box-shadow: 0 4px 12px #22190424;
+  }
+  [data-theme="light"] .dashboard :is(.begin, .metro-toggle) {
+    background: var(--accent); color: #fff; border-color: var(--accent);
+  }
+  [data-theme="light"] .dashboard :is(.begin, .metro-toggle):hover { background: var(--accent-hover); }
+  [data-theme="light"] .dashboard :is(.listen, .tempo button, .tap) {
+    background: var(--panel); color: var(--ink); border-color: var(--edge);
+  }
+  [data-theme="light"] .dashboard :is(.listen, .tempo button, .mini-head a, .tap):hover {
+    background: var(--soft); color: var(--ink); border-color: #abaea9;
+  }
+  [data-theme="light"] .dashboard :is(.listen[aria-pressed=true], .tap.tapped) {
+    background: var(--accent-soft); color: var(--accent); border-color: var(--accent);
+  }
+  [data-theme="light"] #tempoSlider {
+    background-image: linear-gradient(to right, var(--accent) var(--at), var(--line) var(--at));
+  }
+  [data-theme="light"] :is(.segments, .beats) i:not(.lit, .full) { background: var(--line); }
+  [data-theme="light"] .beats i:first-child:not(.lit) { background: #e4a686; }
+
+  /* Recorrido, lectura y consignas */
+  [data-theme="light"] .learning-path a[aria-current] { background: var(--accent-soft); color: var(--accent); }
+  [data-theme="light"] .learning-path a[aria-current] span:not(.passed) { color: #fff; }
+  [data-theme="light"] .learning-path a .passed { color: var(--ok); background: #dcefe4; }
+  [data-theme="light"] :is(.lesson-head p, .cap-chal p) { color: var(--muted); }
+  [data-theme="light"] .cap-chal .primary { color: #fff; }
+  [data-theme="light"] .pl-body { --pl-maj: var(--accent); }
+  [data-theme="light"] :is(.pl-sec > p, .pl-mode p, .pl-ex > p, .pl-ul) { color: var(--body-text); }
+  [data-theme="light"] :is(.pl-note, .pl-tasks, .hands-tip) {
+    background: #fff5eb; color: #4d3426; border-color: #eddbc8;
+  }
+  [data-theme="light"] .pl-note { border-left-color: var(--accent); }
+  [data-theme="light"] :is(.pl-note b, .pl-warn) { color: var(--accent-hover); }
+  [data-theme="light"] .pl-tasks li { border-color: #e3cdb7; }
+  [data-theme="light"] :is(.pl-steps li, .pl-mode, .pl-res, .pv-panel, .pl-nextsec,
+    .pl-link, .pl-ex-done, .pl-track, .pl-bars, .pl-bars li, .pl-tools select, .seg.pl-seg button) {
+    background-color: var(--bg); border-color: var(--line);
+  }
+  [data-theme="light"] :is(.pl-tools select, .pl-mode .pl-bars li, .pl-mode .pl-play) { background: var(--panel); }
+  [data-theme="light"] :is(.pl-link, .pl-nextsec, .pl-track, .pl-ex-done, .pl-play, .pl-seg button):hover {
+    background: var(--soft); border-color: var(--edge); color: var(--ink);
+  }
+  [data-theme="light"] :is(.pl-link.go > svg:last-child, .pv-btn .pv-chev) { color: var(--muted); }
+  [data-theme="light"] .pv-btn[aria-expanded=true] { color: var(--accent); border-color: var(--accent); }
+  [data-theme="light"] .pl-ex.is-done .pl-ex-done { color: var(--ok); background: #e8f5ec; border-color: #afd7c0; }
+  [data-theme="light"] :is(.pl-ext .ext td.res, .pl-table .mk) { background: #fff0e7; color: var(--accent-hover); }
+  [data-theme="light"] .pl-table.fn thead th:nth-child(1) { background: #e8f0fa; }
+  [data-theme="light"] .pl-table.fn thead th:nth-child(2) { background: #e8f5ee; }
+  [data-theme="light"] .pl-table.fn thead th:nth-child(3) { background: #fbe9ee; }
+  [data-theme="light"] .pl-table td.hl-r { color: var(--bad); }
+  [data-theme="light"] .pl-table td.hl-b { color: #225593; }
+  [data-theme="light"] .seg.pl-seg button:is([aria-selected=true], [aria-pressed=true]),
+  :root[data-theme="light"] :is(.pl-bars li.on, .pl-play.on) {
+    background: var(--accent); color: #fff; border-color: var(--accent);
+  }
+  [data-theme="light"] .pl-bars li.on .ch i { color: inherit; }
+
+  /* Visor y reproductores de tablaturas */
+  [data-theme="light"] .vz .focus-top .ib:hover { background: var(--panel); border-color: var(--edge); }
+  [data-theme="light"] .vz .dl-menu { box-shadow: var(--float-shadow); }
+  [data-theme="light"] :is(.sh-body, .sh-body .hj-panel) { background: var(--bg); }
+  [data-theme="light"] .sh-row .sh-open { color: var(--muted); }
+  [data-theme="light"] .sh-row[aria-expanded=true] .sh-open { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  [data-theme="light"] .sh-play { box-shadow: none; }
+  [data-theme="light"] :is(.sh-play, .sh-play.on, .hj-ctl [data-hj-play]) { background: var(--accent); color: #fff; }
+  [data-theme="light"] :is(.sh-play, .hj-ctl [data-hj-play]):hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+}

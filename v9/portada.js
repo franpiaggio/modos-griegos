@@ -4,6 +4,8 @@ import { esc, prefs, store, ICON } from './ui.js';
 import { OPEN_MIDI, PREF, noteName } from './theory.js';
 import { createMetronome, tapper } from './tecnica-metro.js';
 import { icon } from './icons.js';
+import { openExplorer } from './explorar.js';
+import { cube } from './mastil.js';
 import { instrument, cover } from './arte.js';
 import * as audio from './audio.js';
 
@@ -120,7 +122,7 @@ export function showHome(root) {
           <button class="listen" title="${examples[c.n-1]}" aria-pressed="false">${sound}<span>Escuchar ejemplo</span></button>
         </div>
       </div>
-      <div class="record">${instrument()}<output class="heard" aria-live="polite" hidden></output><span class="string-hint">Tocá las cuerdas</span></div>
+      <div class="record">${instrument()}<output class="heard" aria-live="polite" hidden></output><button type="button" class="open-explorer" aria-haspopup="dialog">${cube}Diapasón 3D</button></div>
     </section>
     <div class="studio">
       <section class="course">
@@ -162,6 +164,12 @@ export function showHome(root) {
     message.textContent = s+'ª cuerda · '+note(OPEN_MIDI[s]);
     clear = setTimeout(reset,1200);
   }
+  let closeExplorer;
+  page.querySelector('.open-explorer').onclick = () => {
+    audio.stop();
+    reset();
+    closeExplorer = openExplorer();
+  };
   strings.forEach(g=>{
     g.addEventListener('click',()=>pluck(g));
     g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pluck(g);}});
@@ -184,5 +192,5 @@ export function showHome(root) {
     list.hidden = !list.hidden;
     b.setAttribute('aria-expanded',String(!list.hidden));
   });
-  return () => {stopMetro(); clearTimeout(clear);audio.stop();};
+  return () => {closeExplorer?.();stopMetro(); clearTimeout(clear);audio.stop();};
 }

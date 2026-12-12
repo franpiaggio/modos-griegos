@@ -3,11 +3,12 @@
 // tocar una hoja, el reproductor con la tablatura, el mástil con la nota que suena, tempo y subdivisión. En la copia
 // local, la hoja original (las páginas del PDF) está al lado de la tablatura. Las hojas de posiciones (diagramas) se
 // muestran con las figuras del programa y se tocan subiendo y bajando cada posición.
-import { esc, ICON, store } from './ui.js';
+import { esc, ICON, store, prefs } from './ui.js';
 import { icon } from './icons.js';
 import * as audio from './audio.js';
 import { parseTab, tabSvg } from './tecnica-tab.js';
-import { OPEN_MIDI } from './theory.js';
+import { OPEN_MIDI, noteName, PREF } from './theory.js';
+import { attachNeck, neckButton } from './mastil.js';
 import * as V from './viz.js';
 import * as F from './figuras.js';
 import { stringNames } from './guitar.js';
@@ -151,7 +152,7 @@ function syncPlay(box, on) {
 
 // El reproductor de una hoja dentro de box
 function mount(box, m, { full = false } = {}) {
-  stopHoja();
+  closeSheet();
   const h = hojaOf(m);
   const { rows, segs, ctx } = rowsOf(h, m);
   const c = cfg();
@@ -170,8 +171,9 @@ function mount(box, m, { full = false } = {}) {
       <div class="hj-ctl">
         <button class="primary" data-hj-play aria-pressed="false">${ICON.play}<span>Escuchar</span></button>
         <div class="hj-bpm" role="group" aria-label="Tempo"><button class="ib sm" data-hj-bpm="-5" aria-label="Más lento">−</button><output data-hj-bpmv>${c.bpm}</output><small>bpm</small><button class="ib sm" data-hj-bpm="5" aria-label="Más rápido">+</button></div>
+        ${neckButton}
       </div>
-      <div class="hj-neck"></div>
+      <div class="hj-boards"><div class="hj-neck"></div></div>
     </div>
     <div class="hj-pane" data-pane="tab">
       ${h.sub && !full ? `<p class="hj-sub">${esc(h.sub)}</p>` : ''}
@@ -182,13 +184,14 @@ function mount(box, m, { full = false } = {}) {
       <a class="hj-pdf" href="${esc(m.file)}" target="_blank" rel="noopener">${icon('pdf')}<span>Abrir el archivo original</span></a></div>` : ''}`;
   cur = { box, m, h, rows, segs, ctx, timer: null, srcs: [], vis: [], r: 0, full };
   box.querySelector('.hj-row')?.classList.add('cur');
+  syncNeckVisibility();
   drawNeck(0, null);
   box.onclick = onClick;
   box.querySelector('[data-hj-loop]').onchange = (e) => save({ loop: e.target.checked });
   box.querySelector('[data-hj-pin]').onchange = (e) => { save({ pin: e.target.checked }); box.querySelector('.hj-panel').classList.toggle('is-free', !e.target.checked); };
 }
 
-export function stopHoja() {
+function pauseSheet() {
   if (!cur) return;
   clearInterval(cur.timer);
   cur.timer = null;
@@ -197,6 +200,25 @@ export function stopHoja() {
   cur.vis.forEach(clearTimeout);
   cur.vis = [];
   syncPlay(cur.box, false);
+}
+function closeSheet() {
+  if (!cur) return;
+  pauseSheet();
+  cur.neck?.destroy();
+  cur = null;
+}
+export function stopHoja() {
+  if (!cur) return;
+  pauseSheet();
+  highlight(null);
+  cur.neck?.set({ active: [] });
+  // Las secciones también pausan una hoja sin cerrarla al escuchar otro ejemplo.
+  const sheet = cur;
+  queueMicrotask(() => {
+    if (cur !== sheet) return;
+    if (!document.body.contains(sheet.box) || sheet.box.closest('[hidden]')) closeSheet();
+    else drawNeck(sheet.r, null);
+  });
 }
 
 // ---------------------------------------------------------------- lista de hojas (en una sección o un ejercicio)
@@ -225,8 +247,8 @@ export function bindSheets(el) {
     const item = row.closest('.sh-item');
     const open = row.getAttribute('aria-expanded') === 'true';
     // el play de una hoja ya abierta solo arranca o para
-    if (play && open && cur?.box === item.querySelector('.sh-body')) { if (cur.timer) { stopHoja(); highlight(null); } else start(cur.r, null); return; }
-    stopHoja();
+    if (play && open && cur?.box === item.querySelector('.sh-body')) { if (cur.timer) stopHoja(); else start(cur.r, null); return; }
+    closeSheet();
     el.querySelectorAll('.sh-row[aria-expanded="true"]').forEach((r) => {
       r.setAttribute('aria-expanded', 'false');
       r.querySelector('.sh-open-l').textContent = 'Ver tablatura';
@@ -235,7 +257,7 @@ export function bindSheets(el) {
       b.hidden = true;
       b.innerHTML = '';
     });
-    if (open && !play) { cur = null; return; }
+    if (open && !play) return;
     const body = item.querySelector('.sh-body');
     row.setAttribute('aria-expanded', 'true');
     row.querySelector('.sh-open-l').textContent = 'Cerrar';
@@ -250,7 +272,7 @@ export function bindSheets(el) {
 
 // ---------------------------------------------------------------- pantalla de una hoja (enlace directo)
 export function renderHoja(root, ref) {
-  stopHoja();
+  closeSheet();
   const m = findMat(decodeURIComponent(ref));
   const h = hojaOf(m);
   if (!m || !h) { root.innerHTML = `<div class="t-wrap narrow"><p class="hint-s">No encontré esa hoja.</p><a href="#/capitulos">Volver a Pilares</a></div>`; return; }
@@ -265,6 +287,37 @@ export function renderHoja(root, ref) {
 }
 
 // ---------------------------------------------------------------- mástil, resaltado y reproducción
+function syncNeckVisibility() {
+  const { box } = cur;
+  const hide = box.querySelector('.hj-panel').classList.contains('no-neck') || box.querySelector('[data-pane="tab"]').hidden;
+  box.querySelector('.hj-boards').hidden = hide;
+  box.querySelector('[data-neck3d]').hidden = hide;
+  if (!hide) cur.neck?.refresh();
+}
+function pickOnNeck(i) {
+  const p = cur?.points?.[i];
+  if (!p) return;
+  pauseSheet();
+  audio.pluck(OPEN_MIDI[p.s] + p.f);
+  const row = cur.rows[cur.r];
+  const match = row.notes.find(n => (row.pos || n.seg === cur.segment) && n.e.notes.some(x => x.s === p.s && x.f === p.f));
+  highlight(match ? cur.r : null, match?.i);
+  drawNeck(cur.r, { seg: cur.segment, e: { notes: [p] } });
+}
+function setSheetPoints(box, marks, figure) {
+  if (figure === cur.figure) return;
+  cur.figure = figure;
+  cur.points = marks.map(({ s, f, label, color, shape }) => {
+    const name = noteName(PREF[pcOf(s, f)], prefs.notation);
+    const role = color === F.COL.maj || color === F.COL.min ? 'root' : color ? 'color' : 'normal';
+    return { s, f, name, label: label || String(f), role, color, shape };
+  });
+  if (cur.neck) cur.neck.set({ points: cur.points });
+  else cur.neck = attachNeck({
+    button: cur.box.querySelector('[data-neck3d]'), flat: box,
+    scope: 'sheets', points: cur.points, compact: true, onPick: pickOnNeck,
+  });
+}
 // Mástil del renglón r con la nota que suena resaltada (n = evento o null)
 function drawNeck(r, n) {
   if (!cur) return;
@@ -274,16 +327,19 @@ function drawNeck(r, n) {
   const hot = new Set((n?.e.notes || []).filter((x) => x.f !== null).map((x) => `${x.s}-${x.f}`));
   // solo la figura que suena (el tramo de la nota, o el primero del renglón); la nota que suena lleva un recuadro
   // rojo y conserva su marca (tónica en círculo o cuadrado, dedo, intervalo del arpegio)
-  const seg = row.pos ? null : cur.segs[(n || row.notes[0])?.seg];
+  cur.segment = (n || row.notes[0])?.seg;
+  const seg = row.pos ? null : cur.segs[cur.segment];
   if (!row.pos && !seg) { box.innerHTML = ''; return; }
-  const marks = row.pos
-    ? F.posMarks(...row.pos).map((mk) => (hot.has(`${mk.s}-${mk.f}`) ? { ...mk, hot: true } : mk))
-    : [...seg.notes.values()].map(({ s, f }) => {
-      const mk = markOf(s, f, seg.fig, cur.ctx);
-      if (!hot.has(`${s}-${f}`)) return mk;
-      // sin figura (ejercicios sin indicación) la nota que suena además se pinta, para que se vea entre las otras
-      return seg.fig ? { ...mk, hot: true } : { s, f, color: ON, label: String(f), hot: true };
-    });
+  const notes = row.pos ? F.posMarks(...row.pos) : [...seg.notes.values()].map(({ s, f }) => markOf(s, f, seg.fig, cur.ctx));
+  setSheetPoints(box, notes, row.pos ? row : seg);
+  const active = [];
+  const marks = notes.map((mk, i) => {
+    if (!hot.has(`${mk.s}-${mk.f}`)) return mk;
+    active.push(i);
+    // Sin figura, la nota que suena además se pinta para distinguirla de las otras.
+    return row.pos || seg.fig ? { ...mk, hot: true } : { s: mk.s, f: mk.f, color: ON, label: String(mk.f), hot: true };
+  });
+  cur.neck.set({ active });
   const fs = marks.map((x) => x.f);
   const lo = Math.min(...fs), hi = Math.max(...fs);
   const from = lo === 0 ? 0 : Math.max(0, lo - 1);
@@ -318,7 +374,7 @@ function setRow(r, scroll) {
 
 // Reproducción desde el renglón r0, evento i0 (programa con anticipación para que el tempo no se corra)
 function start(r0 = 0, i0 = null) {
-  stopHoja();
+  pauseSheet();
   audio.preload();
   const seq = [];
   cur.rows.forEach((row, r) => {
@@ -362,7 +418,7 @@ function onClick(e) {
   const box = cur.box;
   const b = e.target.closest('button');
   e.stopPropagation(); // los controles de la hoja no son de la página que la contiene
-  if (b?.dataset.hjPlay !== undefined) { if (cur.timer) { stopHoja(); highlight(null); } else start(cur.r, null); return; }
+  if (b?.dataset.hjPlay !== undefined) { if (cur.timer) stopHoja(); else start(cur.r, null); return; }
   if (b?.dataset.hjBpm) {
     const bpm = Math.max(30, Math.min(240, cfg().bpm + Number(b.dataset.hjBpm)));
     save({ bpm });
@@ -383,13 +439,14 @@ function onClick(e) {
     b.setAttribute('aria-expanded', String(open));
     b.querySelector('span').textContent = foldLabel(open);
     box.querySelector('.hj-panel').classList.toggle('no-neck', !open);
+    syncNeckVisibility();
     return;
   }
   if (b?.dataset.hjView) {
     const v = b.dataset.hjView;
     box.querySelectorAll('[data-hj-view]').forEach((x) => x.setAttribute('aria-pressed', x === b));
     box.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== v; });
-    box.querySelector('.hj-neck').hidden = v !== 'tab';
+    syncNeckVisibility();
     return;
   }
   // un número de la tablatura: suena y la reproducción sigue desde ahí
@@ -406,7 +463,8 @@ function onClick(e) {
 
 // Espacio: escuchar / parar (en la pantalla de la hoja, o con el foco dentro de una hoja abierta)
 window.addEventListener('keydown', (e) => {
-  if (!cur || !document.body.contains(cur.box)) return;
+  if (!cur || !document.body.contains(cur.box) || cur.box.closest('[hidden]')) return;
+  if (e.target.closest?.('[data-neck3d],.neck-scene')) return;
   if (!cur.full && !cur.box.contains(document.activeElement) && !cur.box.parentElement.contains(document.activeElement)) return;
   if (e.key !== ' ' || e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if (e.target.tagName === 'BUTTON' && !cur.box.parentElement.contains(e.target)) return;

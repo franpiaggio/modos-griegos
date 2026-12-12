@@ -95,3 +95,25 @@ body:has(#finder[open]){overflow:hidden}
   :root{color-scheme:light;--ink:#18181a;--bg:#fff;--line:#ddd;--soft:#eee;--muted:#626269}
   #main{padding:0}
 }
+
+#themeBtn .to-dark, [data-theme=light] #themeBtn .to-light {display:none}
+[data-theme=light] #themeBtn .to-dark {display:block}
+#themeBtn:hover svg {transform:rotate(12deg)}
+#themeBtn svg {transition:transform .2s ease-out}
+#appearance button {flex:1}
+@media(min-width:761px) and (max-width:1070px){
+  .top .hand-btn .hb-t{display:none}
+  .top .hand-btn{width:40px!important;justify-content:center;padding:0;border-color:transparent;border-radius:50%}
+}
+@media(min-width:761px) and (max-width:855px){
+  .top .brand{margin-right:10px}
+  .top .tabs{gap:16px}
+  .top {gap:4px}
+}
+@media(max-width:374px){
+  .top .brand{gap:5px}
+  .top .brand b{font-size:21px}
+  .top .brand svg{width:26px}
+  .top .ib{width:36px}
+  .top .hand-btn{width:36px!important}
+}

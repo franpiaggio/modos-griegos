@@ -1,6 +1,6 @@
 // Enrutador de Pilares: #/capitulos[/pilar[/desafio]], #/info[/p3|/mastil], #/teoria[/ejercicio], #/tecnica[/herramienta]
 // Cada sección es un módulo con mount(el) (una vez), route(sub) (en cada cambio) y leave() (al salir).
-import { $, prefs, setPref, onPrefs, toast } from './ui.js';
+import { $, prefs, setPref, onPrefs, toast, store } from './ui.js';
 import { icon } from './icons.js';
 import * as motion from './motion.js';
 import { initSearch } from './buscar.js';
@@ -76,6 +76,42 @@ document.querySelector('.skip').addEventListener('click', e=>{ e.preventDefault(
 window.addEventListener('hashchange', route);
 
 window.addEventListener('popstate', () => setTimeout(route));
+
+// La apariencia se actualiza sin volver a montar la lección ni cortar el sonido.
+const scheme = matchMedia('(prefers-color-scheme: light)');
+let appearance = store.get('appearance', 'auto');
+const themeButton = $('themeBtn');
+function applyTheme() {
+  const light = appearance === 'light' || (appearance === 'auto' && scheme.matches);
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  document.querySelector('meta[name="theme-color"]').setAttribute('content',light ? '#f7f7f4' : '#111214');
+  const label = light ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro';
+  themeButton.title = label;
+  themeButton.setAttribute('aria-label', label);
+  for (const b of $('appearance').querySelectorAll('button')) {
+    const on = b.dataset.themeChoice === appearance;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+}
+function chooseTheme(choice) {
+  appearance = choice;
+  store.set('appearance', choice);
+  applyTheme();
+}
+themeButton.addEventListener('click', () => chooseTheme(document.documentElement.dataset.theme==='dark'?'light':'dark'));
+$('appearance').addEventListener('click', e => {
+  const choice = e.target.closest('button')?.dataset.themeChoice;
+  if (choice) chooseTheme(choice);
+});
+scheme.addEventListener?.('change', () => { if (appearance === 'auto') applyTheme(); });
+window.addEventListener('storage', e => {
+  if (e.key === 'v9-astra-6.3.appearance' || e.key === null) {
+    appearance = store.get('appearance','auto');
+    applyTheme();
+  }
+});
+applyTheme();
 
 // ---------- configuración global ----------
 let open = false;

@@ -13,6 +13,7 @@ import { unlockedInfo, prevGate } from './logros.js';
 import * as Gt from './guitar.js';
 import { icon } from './icons.js';
 import * as motion from './motion.js';
+import { attachNeck, neckButton } from './mastil.js';
 let drawn = false;
 
 const ZOOMS = [0.5, 0.6, 0.75, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.5];
@@ -322,6 +323,8 @@ const stepZoom = (d) => {
 // posición de esa hoja para poder tocarla y comparar sus notas en distintos registros.
 const NS = 'http://www.w3.org/2000/svg';
 const hint = 'Tocá una nota en el diapasón o elegí un grado.';
+let studyNeck = null;
+let studyPoints = [];
 function initStudio() {
   $('infoBtn').insertAdjacentHTML('beforeend', '<span>Ficha</span>');
   $('infoBtn').insertAdjacentHTML('beforebegin', '<button id="sheetToggle" class="ib"></button>');
@@ -333,6 +336,7 @@ function initStudio() {
         <div class="seg" role="group" aria-label="Etiquetas del diagrama" id="studyLabels">
           <button data-label="finger">Dedos</button><button data-label="note">Notas</button><button data-label="interval">Intervalos</button>
         </div>
+        ${neckButton}
         <button class="ib" id="studyExpand" aria-label="Ampliar posición" title="Ampliar posición">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
         </button>
@@ -397,6 +401,7 @@ function pickPosition(i) {
   if (was) startPlay();
 }
 function renderStudio() {
+  const wasHidden = $('studio').hidden;
   $('v-info').classList.toggle('sheet-mode', state.sheet);
   $('stage').inert = !state.sheet;
   $('studio').hidden = state.sheet;
@@ -442,6 +447,27 @@ function renderStudio() {
     const pc = (state.root + ivSemis(iv)) % 12;
     return `<button data-pc="${pc}" aria-label="Escuchar ${esc(opts.names[pc])}, grado ${iv}"><b>${esc(opts.names[pc])}</b><small>${iv}</small></button>`;
   }).join('');
+  if (!state.sheet) {
+    // Una sola digitación y ortografía para los dos diapasones, incluso al cambiar de tonalidad.
+    studyPoints = [...svg.querySelectorAll('.n')].map(n => {
+      const key = n.dataset.k;
+      const [s, f] = key.split(':').map(Number);
+      const pc = Number(n.dataset.pc);
+      const role = pc === opts.tonicPc ? 'root' : opts.marks.has(pc) ? 'color' : 'normal';
+      return { key, s, f, pc, role, name: opts.names[pc], label: n.querySelector('text')?.textContent || '' };
+    });
+    if (studyNeck) {
+      studyNeck.set({ points: studyPoints });
+      if (wasHidden) studyNeck.refresh();
+    } else {
+      studyNeck = attachNeck({
+        button: $('studio').querySelector('[data-neck3d]'),
+        flat: $('studio').querySelector('.study-paper'),
+        scope: 'library', points: studyPoints,
+        onPick: index => playOne(studyPoints[index].key),
+      });
+    }
+  }
   flash(currentNote, allOctaves);
 }
 const compactBoard = matchMedia('(max-width: 610px)');
@@ -643,6 +669,14 @@ function flash(key, all = false) {
   $('focusReadout').textContent = note ? note.name : 'Tocá una nota para escucharla.';
   $('studyKeys').querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.pc) === note?.pc));
   document.querySelectorAll('#v-info .n.on, #v-info .n.octave').forEach((n) => n.classList.remove('on', 'octave'));
+  if (studyNeck && !state.sheet && state.focus === null) {
+    const active = [], hit = [];
+    studyPoints.forEach((p, i) => {
+      if (p.key === key) active.push(i);
+      else if (all && p.pc === note?.pc) hit.push(i);
+    });
+    studyNeck.set({ active, hit });
+  }
   if (!key) return;
   if (all) {
     const locations = $('studyBoard').querySelectorAll(`.n[data-pc="${note.pc}"]`);
@@ -896,5 +930,8 @@ export function leave() {
   stopPlay();
   closePop();
   if (state.focus !== null) closeFocus(true);
+  studyNeck?.destroy();
+  studyNeck = null;
+  studyPoints = [];
   $('player').hidden = true;
 }

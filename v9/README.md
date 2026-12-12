@@ -6,6 +6,12 @@ El recorrido sigue el programa de Sebastián «Teté» Gallardo. Las 37 leccione
 
 La práctica sobre el diapasón compara la cuerda y el traste. En las tablaturas y la improvisación, quien toca la guitarra confirma si pudo seguir el ejercicio. La aplicación no usa el micrófono. Completar prácticas y aprobar un pilar se registran por separado. Los desafíos se aprueban con 80 %. El pilar de técnica y el proyecto final se completan con sus tareas.
 
+## Diapasón y apariencia
+
+Desde la portada, **Diapasón 3D** abre un instrumento de seis cuerdas y 24 trastes. Para cambiar de zona, tocá el mapa inferior o usá los controles del rango. Arrastrá el instrumento para girarlo. El botón **3D** de las prácticas de diapasón, la Biblioteca y las tablaturas mantiene las notas del gráfico plano. La vista sigue la reproducción y se puede invertir para zurdos.
+
+El botón de la barra alterna los temas claro y oscuro. En Configuración, **Sistema** sigue la apariencia del dispositivo. El cambio de tema mantiene la práctica abierta.
+
 ## Uso local
 
 Desde la raíz del repositorio, iniciá un servidor local y abrí [Pilares](http://localhost:8080/v9/).
@@ -31,5 +37,6 @@ El HTML se abre con doble clic. Incluye las transcripciones de las 66 hojas y la
 
 - `pilares.js`, `hojas.js` y `figuras.js` contienen el programa, las transcripciones y las digitaciones.
 - `lecciones.js` define los títulos y objetivos compartidos por la portada, la navegación y la búsqueda.
+- `diapason.js` proyecta la geometría del mástil, `mastil.js` sincroniza sus notas y `explorar.js` abre la práctica libre.
 - `capitulos.js` organiza cada lección. `taller.js` genera las rondas del diapasón. `laboratorio.js` controla el círculo de quintas, las tablaturas y las bases.
 - `node v9/verificar.mjs` comprueba sin navegador la correspondencia de lecciones, digitaciones, rondas y materiales. Si se incluye la ruta del HTML, comprueba también las muestras integradas.

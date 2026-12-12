@@ -4,6 +4,7 @@ import { ICON, prefs, esc } from './ui.js';
 import { midiOf, parseNote, notePc, noteName, transpose, ivSemis, scaleById, chordById } from './theory.js';
 import { posMarks, modePos, arpMarks, chordShape, chordFret, chordName } from './figuras.js';
 import { PILARES } from './pilares.js';
+import { attachNeck, neckButton } from './mastil.js';
 import * as audio from './audio.js';
 
 const nn = note => noteName(note, prefs.notation);
@@ -241,7 +242,7 @@ function neck(r) {
 
 export function mountExercise(el, chapterId, sectionIndex, onComplete) {
   let variation=0, rounds=fretboardRounds(chapterId,sectionIndex), number=0, cursor=0;
-  let root, board, sequence, status, transport, replay, next, help, trace;
+  let spatial, root, board, sequence, status, transport, replay, next, help, trace;
   let guided=true, labels='notes', done=false, marked=false, playing=false;
   const timers=[], sources=[];
   const get = sel=>root.querySelector(sel);
@@ -251,6 +252,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
 
   function stop() {
     playing=false;
+    spatial?.set({active:[]});
     for(const id of timers.splice(0)) clearTimeout(id);
     for(const src of sources.splice(0)) { try { src.stop(); } catch {} }
     if (!transport) return;
@@ -276,6 +278,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
         root.querySelectorAll('.is-sounding').forEach(x=>x.classList.remove('is-sounding'));
         trace.slice(0,i).forEach(line=>line.classList.add('is-sounding'));
         pointButton(p).classList.add('is-sounding');
+        spatial?.set({active:[r.points.indexOf(p)]});
         sequence[i].classList.add('is-sounding');
       },delay*1000+60);
     });
@@ -289,6 +292,12 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
       b.classList.toggle('is-guided',p===target && guided);
       b.classList.toggle('is-hit',touched.has(p));
       b.querySelector('span').textContent=labels==='degrees'?pretty(p.fromBase || p.iv):labels==='hidden' && !done && !touched.has(p)?'·':p.name;
+    });
+    spatial?.set({
+      points:r.points.map((p,i)=>({s:p.s, f:p.f, name:p.name, label:board[i].querySelector('span').textContent, role:dot(p)||'normal'})),
+      guide:guided && target?[r.points.indexOf(target)]:[],
+      hit:[...touched].map(p=>r.points.indexOf(p)), miss:[],
+      active:r.points.flatMap((_,i)=>board[i].classList.contains('is-sounding')?[i]:[])
     });
     trace.forEach((line,i)=>{
       line.classList.toggle('is-hit',i<cursor-1);
@@ -316,11 +325,13 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
     audio.pluck(p.midi);
     root.querySelectorAll('.is-miss').forEach(x=>x.classList.remove('is-miss'));
     if(done) {
+      spatial?.set({active:[i],miss:[]});
       status.textContent=p.name+' · '+position(p)+' · grado '+pretty(p.fromBase || p.iv);
       return;
     }
     if(p!==target) {
       board[i].classList.add('is-miss');
+      spatial?.set({miss:[i],active:[]});
       status.textContent='Sonó '+p.name+'. Buscá '+target.name+' en la cuerda '+target.s+', '+(p.midi<target.midi?'más agudo.':'más grave.');
       status.classList.add('is-error');
       return;
@@ -335,6 +346,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
   }
   function show() {
     stop();
+    spatial?.destroy(); spatial=null;
     const r=current();
     cursor=0; done=false; guided=number===0; labels=number===2?'hidden':'notes';
     const steps=r.path.map((p,i)=>`<li><b>${p.name}</b>${r.degrees?`<small>${pretty(r.degrees[i])}</small>`:''}</li>`).join('');
@@ -346,6 +358,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
         <button type="button" data-act="listen" aria-pressed="false">${ICON.play}Escuchar</button>
         <button type="button" data-act="base" aria-label="Escuchar el acorde de ${r.base}">${ICON.sound}Acorde ${r.base}</button>
         <button type="button" data-act="hint">${hint}Guía</button>
+        ${neckButton}
       </div>
       <ol class="wk-path" aria-label="Secuencia de notas">${steps}</ol>
       ${r.degrees?`<p class="wk-extra">Los grados se miden desde ${r.base}.</p>`:''}
@@ -374,6 +387,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
     replay=get('[data-act="reset"]');
     next=get('[data-act="next"]');
     help=get('[data-act="hint"]');
+    spatial=attachNeck({button:get('[data-neck3d]'),flat:get('.wk-neck'),scope:'guided',points:r.points,onPick:select});
     update();
   }
   function handle(e) {
@@ -397,7 +411,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
   }
   show();
   el.addEventListener('click',handle);
-  const dispose = ()=>{ stop(); el.removeEventListener('click',handle); root.remove(); };
+  const dispose = ()=>{ stop(); spatial?.destroy(); el.removeEventListener('click',handle); root.remove(); };
   dispose.pause = stop;
   return dispose;
 }

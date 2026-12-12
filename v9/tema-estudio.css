@@ -1,0 +1,117 @@
+/* La hoja, las tablaturas impresas y los SVG exportables conservan sus tintas. */
+@media screen {
+  :root[data-theme="light"] {
+    --study-edge: #db9a78;
+    --study-good: #e3f3ea;
+    --study-bad: #ffeaec;
+  }
+
+  /* Biblioteca y reproductor */
+  :root[data-theme="light"] #v-info { --signal-soft: var(--accent-soft); --ring: var(--accent); }
+  :root[data-theme="light"] #v-info .lib-nav { background: var(--bg); scrollbar-color: #bbbdbe transparent; }
+  :root[data-theme="light"] #v-info :is(.seg,.mini-seg,#kindSeg,.ib.sm:hover) { background: var(--soft); }
+  :root[data-theme="light"] #v-info :is(.seg,.mini-seg) button.on {
+    background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px #1b1d211c;
+  }
+  :root[data-theme="light"] #v-info .ln-list button { color: var(--ink); }
+  :root[data-theme="light"] #v-info .ln-list button .dot { background: #a8aaac; }
+  :root[data-theme="light"] #v-info .ln-list button.on .dot { background: var(--accent); }
+  :root[data-theme="light"] #v-info :is(.ln-list button.on,.ln-list button.on .sym,.variants button.on,.info-card .lnk) { color: var(--accent); }
+  :root[data-theme="light"] #v-info .roots-row .roots button { background: var(--panel); color: var(--ink); }
+  :root[data-theme="light"] #v-info .roots-row .roots button:has(span + span) { background: var(--soft); }
+  :root[data-theme="light"] #v-info .roots-row .roots button.on { background: var(--accent); color: white; }
+  :root[data-theme="light"] #v-info .roots-row .roots button.on span:nth-child(2) { color: inherit; }
+  :root[data-theme="light"] #v-info :is(.study-positions,.dots) button:hover { background: var(--soft); color: var(--ink); }
+  :root[data-theme="light"] #v-info .study-note { color: var(--muted); }
+  :root[data-theme="light"] #v-info #studyKeys button { background: var(--bg); border-color: var(--line); }
+  :root[data-theme="light"] #v-info #studyKeys button:hover { background: var(--soft); }
+  :root[data-theme="light"] #v-info .player { background: var(--panel); border-color: var(--line); box-shadow: var(--float-shadow); }
+  :root[data-theme="light"] #v-info :is(#pPlay,#playBtn) { color: white; }
+  :root[data-theme="light"] #v-info :is(#pPlay,#playBtn):hover { background: var(--accent-hover); }
+  :root[data-theme="light"] #v-info :is(.player .ib.sm,#loopBtn) { color: var(--ink); }
+  :root[data-theme="light"] #v-info :is(#infoBtn.on,.study-positions button[aria-pressed=true],.dots button.on,#studyKeys button.on,#loopBtn[aria-pressed=true]),
+  :root[data-theme="light"] #v-info.sheet-mode #sheetToggle { color: var(--accent); background: var(--signal-soft); border-color: var(--study-edge); }
+
+  /* Teoría y desafíos de los capítulos */
+  :root[data-theme="light"] :is(#v-teoria,.q-area) {
+    --ok: inherit; --bad: inherit; --ok-bg: var(--study-good); --bad-bg: var(--study-bad);
+  }
+  :root[data-theme="light"] #v-teoria .study-bars i:not(.filled),
+  :root[data-theme="light"] .q-area .q-progress i:not(.current,.right,.wrong) { background: var(--line); }
+  :root[data-theme="light"] #v-teoria .cfg-row .chips button.on { color: var(--accent); background: var(--accent-soft); border-color: var(--study-edge); }
+  :root[data-theme="light"] .q-area :is(.opt:not(.good,.wrong,.on),.letters button,.plain),
+  :root[data-theme="light"] #v-teoria .cfg-act .plain { border-color: var(--line); }
+  :root[data-theme="light"] .q-area .opt kbd { color: var(--muted); background: var(--panel); }
+  :root[data-theme="light"] .q-area .slot:not(.good,.wrong,.cur) { border-color: #b2b4b5; }
+  :root[data-theme="light"] .q-area .primary,
+  :root[data-theme="light"] #v-teoria :is(.cfg-act,.lesson-cta) .primary { color: white; }
+  :root[data-theme="light"] .q-area .primary kbd { color: white; border-color: #ffffff80; }
+  :root[data-theme="light"] .q-area .primary:hover:not(:disabled),
+  :root[data-theme="light"] #v-teoria :is(.cfg-act,.lesson-cta,.topic-actions) :is(.primary,.topic-play):hover { background: var(--accent-hover); border-color: var(--accent-hover); color: white; }
+  :root[data-theme="light"] .q-area .plain:hover:not(:disabled),
+  :root[data-theme="light"] #v-teoria .cfg-act .plain:hover { background: var(--line); }
+  :root[data-theme="light"] .q-area .cap-new li { color: var(--accent); background: var(--accent-soft); }
+  :root[data-theme="light"] .q-area .cap-new small { color: var(--muted); }
+
+  /* Técnica */
+  :root[data-theme="light"] #v-tecnica {
+    color-scheme: light; --tx-hover: var(--bg); --tx-selected: var(--accent-soft);
+    --tx-highlight: var(--accent); --tx-border: #abadb0; --tx-ok: var(--ok);
+  }
+  :root[data-theme="light"] #v-tecnica .tx-tools nav a:nth-child(2) .ico { color: #285e97; background: #e4eef9; }
+  :root[data-theme="light"] #v-tecnica .tx-tools nav a:nth-child(3) .ico { color: #64439d; background: #eee9fa; }
+  :root[data-theme="light"] #v-tecnica .tx-tools nav a:nth-child(4) .ico,
+  :root[data-theme="light"] #v-tecnica .ok-btn { background: var(--study-good); }
+  :root[data-theme="light"] #v-tecnica .tx-preview path { stroke: #a5a7a9; }
+  :root[data-theme="light"] #v-tecnica .tc-play:not(.playing) { color: white; }
+  :root[data-theme="light"] #v-tecnica :is(.tc-chips button.on,#exListen[aria-pressed=true],#txRepeat[aria-pressed=true],#exTimer.on) { border-color: var(--study-edge); }
+  :root[data-theme="light"] #v-tecnica :is(.seg,.mini-seg) button.on { box-shadow: inset 0 0 0 1px var(--study-edge); }
+  :root[data-theme="light"] #v-tecnica .fx-backing { background: #fffffff7; border-color: var(--line); }
+
+  /* Diapasón de las rondas. Los contornos separan las notas de las cuerdas. */
+  :root[data-theme="light"] .wk { --wk-dim: var(--muted); --wk-green: var(--ok); color: var(--ink); }
+  :root[data-theme="light"] .wk .wk-head h3 { color: var(--ink); }
+  :root[data-theme="light"] .wk .wk-goal { color: var(--muted); }
+  :root[data-theme="light"] .wk button:focus-visible { outline-color: var(--accent); }
+  :root[data-theme="light"] .wk :is(.wk-bar,.wk-buttons) button { background: var(--panel); border-color: var(--line); }
+  :root[data-theme="light"] .wk button:is([data-act="listen"],[data-act="next"]) { color: white; background: var(--accent); border-color: var(--accent); }
+  :root[data-theme="light"] .wk .wk-path li { color: var(--muted); background: var(--soft); }
+  :root[data-theme="light"] .wk .wk-path li.is-goal,
+  :root[data-theme="light"] .wk button[data-act="hint"][aria-pressed=true] { color: var(--accent); border-color: var(--study-edge); background: var(--accent-soft); }
+  :root[data-theme="light"] .wk .wk-path li.is-hit { background: var(--study-good); color: var(--ok); }
+  :root[data-theme="light"] .wk .wk-path li.is-sounding { background: var(--ink); color: white; }
+  :root[data-theme="light"] .wk .wk-neck { background: var(--bg); }
+  :root[data-theme="light"] .wk .wk-neck > svg > g[stroke] { stroke: #979b9c; }
+  :root[data-theme="light"] .wk .wk-neck > svg > g[fill] { fill: #b8bcbd; }
+  :root[data-theme="light"] .wk .wk-trace .is-sounding { stroke: var(--ink); }
+  :root[data-theme="light"] .wk .wk-point span { background: var(--ink); color: white; box-shadow: 0 0 0 2px var(--bg); }
+  :root[data-theme="light"] .wk .wk-point.root span { background: var(--accent); }
+  :root[data-theme="light"] .wk .wk-point.color span, :root[data-theme="light"] .wk .wk-key > span + span i { background: #275f9c; }
+  :root[data-theme="light"] .wk .wk-point.is-hit span { background: var(--ok); }
+  :root[data-theme="light"] .wk .wk-point.is-guided span { box-shadow: 0 0 0 2px white, 0 0 0 4px var(--accent); }
+  :root[data-theme="light"] .wk .wk-point.is-miss span { background: var(--bad); }
+  :root[data-theme="light"] .wk .wk-point.is-sounding span { background: #ffda98; color: var(--ink); box-shadow: 0 0 0 2px white, 0 0 0 4px var(--ink); }
+  :root[data-theme="light"] .wk .wk-key button[aria-pressed=true] { color: var(--ink); background: var(--soft); }
+  :root[data-theme="light"] .wk .wk-response { border-color: var(--line); }
+  :root[data-theme="light"] .wk .wk-feedback.is-error { color: var(--bad); }
+
+  /* Círculo de quintas y acompañamiento */
+  :root[data-theme="light"] .ear-lab {
+    --ear-base: var(--panel); --ear-cell: var(--soft); --ear-line: var(--line);
+    --ear-muted: var(--muted); --ear-sound: var(--ok);
+  }
+  :root[data-theme="light"] .ear-lab :is(.ear-start,.ear-next:enabled,.ear-signed,.ear-ring .ear-hit,.ear-strings .ear-current b) { color: white; }
+  :root[data-theme="light"] .ear-lab .ear-ring .ear-miss { background: var(--study-bad); color: var(--bad); border-color: var(--bad); }
+  :root[data-theme="light"] .ear-lab .ear-ring > svg > * { stroke: #a5a7a9; }
+  :root[data-theme="light"] .ear-lab .ear-pulse i:not(.lit) { background: var(--line); }
+  :root[data-theme="light"] .ear-lab .ear-strings button span::before { background: #92979b; }
+  :root[data-theme="light"] .ear-lab .ear-strings button:nth-child(odd) small:last-child { color: var(--faint); }
+  :root[data-theme="light"] .ear-lab :is(.ear-strings,.ear-bars) .ear-current { background: var(--accent-soft); }
+}
+@media screen and (hover: hover) {
+  :root[data-theme="light"] #v-tecnica :is(.mt-dot,.ib,.tc-play,.ok-btn):hover,
+  :root[data-theme="light"] .wk button:not(.wk-point):hover,
+  :root[data-theme="light"] .ear-lab button:enabled:hover { filter: brightness(.95); }
+  :root[data-theme="light"] .q-area :is(.opt:not(:disabled),.letters button,button.slot):hover { border-color: var(--accent); }
+  :root[data-theme="light"] .ear-lab .ear-strings button:not(.ear-current):hover { background: var(--bg); }
+}
