@@ -2,7 +2,7 @@
 // y material satinado. La madera se redibuja solo si se mueve la cámara.
 import {mesh} from './malla.js';
 import {solvePose,fingerIds} from './postura.js';
-import {clamp} from './diapason.js';
+import {clamp,drawFrets} from './diapason.js';
 // Subdivisión de Loop. Los anillos alrededor de cada vértice se preparan
 // una vez, sin volver a calcular la topología al cambiar de posición.
 function smoothSurface() {
@@ -140,6 +140,9 @@ export function drawHand(ctx,g,placement,ratio=1,light=false,rays=false) {
   }
   ctx.putImageData(img,0,0);
   if(rays)xray(ctx,g,pose,ratio);
+  ctx.save();ctx.scale(ratio,ratio);
+  drawFrets(ctx,g,light,true);
+  ctx.restore();
 }
 
 // Vista pedagógica. Se proyectan los mismos huesos de la postura resuelta.

@@ -184,14 +184,25 @@ export function drawNeck(ctx,g,light=false) {
       ctx.setLineDash([]);
     }
   }
-  // Valores proyectados con la cámara. El rótulo queda alineado con el traste.
+  drawFrets(ctx,g,light);
+}
+
+// Mantener la numeración legible aun cuando el pulgar asoma por arriba.
+export function drawFrets(ctx,g,light,overlay=false){
+  const {P,low,high,w,h}=g;
+  if(overlay){
+    ctx.strokeStyle=light?'#fcfbf6ed':'#131417e8';
+    ctx.lineWidth=3;ctx.lineJoin='round';
+  }
   ctx.textBaseline='middle';ctx.textAlign='center';
   ctx.font='600 '+(w<430?'11':'12')+'px system-ui, sans-serif';
   ctx.fillStyle=light?'#373736':'#cecdcb';
   for(let f=low;f<=high;f++) {
     const x=center(f), y=edge(x);
     const [px,py]=P(x,y,top(y)-9.9);
-    ctx.fillText(f?String(f):'Aire',px,g.front?Math.max(9,py-16):Math.min(h-9,py+16));
+    const label=f?String(f):'Aire',ly=g.front?Math.max(9,py-16):Math.min(h-9,py+16);
+    if(overlay)ctx.strokeText(label,px,ly);
+    ctx.fillText(label,px,ly);
   }
 }
 
@@ -208,7 +219,7 @@ export function handGeometry({width:w,height:h,low,high,angle=.51,turn=-.17,left
   turn=clamp(turn,-cap,cap);
   const ct=Math.cos(turn),st=Math.sin(turn),ca=Math.cos(angle),sa=Math.sin(angle);
   const sg=front?-1:1,sw=mirror?-1:1;
-  const sx=Math.min((w-46)/(b-a),h/86), sy=Math.min(sx*1.18,h/(edge(mid)*2+46));
+  const sx=Math.min((w-46)/(b-a),h/102), sy=Math.min(sx*1.15,h/(edge(mid)*2+60));
   const limit=Math.max(edge(a),edge(b))*ca+Math.abs(st*sa)*(b-a)*.5+sa*8;
   const centerX=w/2+sw*(w<400?7:11),centerY=h*.5+sg*(h*.5-limit*sy-21);
   const proj=(x,y,z=top(y))=>{

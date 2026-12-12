@@ -26,9 +26,9 @@ Elegí **De frente** para mirar a quien toca, **Como la tab** para tener la prim
 
 **Guitarra** abre un mapa interactivo 2D de los 24 trastes. Tocá el mástil en el mapa para cambiar de zona en el explorador libre o buscar la nota más cercana en un ejercicio.
 
-[Explorar el instrumento](https://franpiaggio.github.io/modos-griegos/v9/?prueba=1&instrumento=1&mano=1&guitarra=1) · [Ver las articulaciones](https://franpiaggio.github.io/modos-griegos/v9/?prueba=1&mano=1&vista=rayos#/capitulos/p5/s2/practica)
+[Explorar el instrumento](https://franpiaggio.github.io/modos-griegos/v9/?prueba=1&instrumento=1&mano=1&guitarra=1) · [Ver las articulaciones](https://franpiaggio.github.io/modos-griegos/v9/?prueba=1&mano=1&vista=rayos&foco=1#/capitulos/p5/s2/practica)
 
-[Probar la mano en un ejercicio de cromatismo](https://franpiaggio.github.io/modos-griegos/v9/?prueba=1&mano=1#/capitulos/p5/s2/practica) · [Referencia de numeración de los dedos](https://www.classicalguitarcorner.com/guitar-finger-numbers/)
+[Probar la mano en un ejercicio de cromatismo](https://franpiaggio.github.io/modos-griegos/v9/?prueba=1&mano=1&foco=1#/capitulos/p5/s2/practica) · [Referencia de numeración de los dedos](https://www.classicalguitarcorner.com/guitar-finger-numbers/)
 
 El botón de la barra alterna los temas claro y oscuro. En Configuración, **Sistema** sigue la apariencia del dispositivo. El cambio de tema mantiene la práctica abierta.
 

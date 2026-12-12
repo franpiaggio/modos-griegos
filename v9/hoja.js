@@ -148,6 +148,7 @@ function tabRow(r, k, title) {
 
 // Cada tablatura conserva su selección y su tempo. Solo una puede emitir audio.
 const players=new Map();
+let focusDemo=new URLSearchParams(globalThis.location?.search||'').get('foco')==='1';
 const defaults=()=>({bpm:80,sub:2,loop:false,pin:true,neck:true,...store.get('hoja.cfg',{})});
 function pauseOthers(except) {
   for (const [box,player] of players) {
@@ -398,6 +399,11 @@ function mount(box,m,options={}) {
       syncMode();syncPlay(box,false);
     };
     syncMode();syncPlay(box,false);
+    // Un enlace directo a la demo encuadra la frase una sola vez y sin audio.
+    if(inline && focusDemo){
+      focusDemo=false;
+      requestAnimationFrame(()=>{if(!dead && !cur.timer && !window.scrollY)fitPhrase(true);});
+    }
     function destroy(){
       if(dead)return;
       dead=true;
@@ -633,7 +639,7 @@ function mount(box,m,options={}) {
   }
   // Al iniciar una frase corta, encuadrar la tab y el transporte una
   // sola vez. No mover la página durante el bucle ni al probar un dedo.
-  function fitPhrase(){
+  function fitPhrase(immediate=false){
     if(!inline || !c.pin || !window.innerHeight || !window.scrollBy) return;
     const panel=box.querySelector('.hj-panel'), row=cur.elements[0];
     if(!row || row.closest('[hidden]'))return;
@@ -643,7 +649,7 @@ function mount(box,m,options={}) {
     const controls=panel.getBoundingClientRect(), tab=row.getBoundingClientRect();
     if(tab.bottom<=bottom && controls.top>=top-6) return;
     const by=Math.min(controls.top-top,tab.bottom-bottom);
-    if(Math.abs(by)>6)window.scrollBy({top:by,behavior:calm()?'auto':'smooth'});
+    if(Math.abs(by)>6)window.scrollBy({top:by,behavior:immediate||calm()?'auto':'smooth'});
   }
   function setRow(r, scroll) {
     cur.elements[cur.r]?.classList.remove('cur');

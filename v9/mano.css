@@ -67,3 +67,13 @@ body .neck-scene .nd-controls .hand-toggle[data-hand]{flex:none;min-height:36px}
 @media(max-height:620px){
   .hj-player:has(.nd-hand:not([hidden])) .hj-panel{position:static}
 }
+/* En una notebook, reservar espacio para las seis líneas y la fila de dedos. */
+@media(min-width:761px) {
+  .hj-panel .with-hand.neck-compact .nd-surface {
+    max-height:clamp(214px,calc(100dvh - 476px),323px)
+  }
+  .hj-panel:has(.nd-guitar:not([hidden])) .nd-guitar{height:clamp(105px,17dvh,180px)}
+}
+.hj-panel .neck-scene.with-hand .nd-spot:not(.touching,:hover,:focus-visible,.guided,.miss) span{
+  opacity:.56
+}
