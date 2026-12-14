@@ -785,7 +785,7 @@ function mount(box,m,options={}) {
     let intro=alternate?(carry?.intro??4):0;
     let fullTurns=carry?.fullTurns||0;
     let fromTop=carry?.fromTop??(next===0&&!cur.range);
-    let time=ctx.currentTime+.055;
+    let time=ctx.currentTime+.055, previousStep;
     let first=true;
     const token={};
     cur.run=token;
@@ -821,7 +821,7 @@ function mount(box,m,options={}) {
     function schedule(){
       const now=ctx.currentTime;
       if(time<now-.08)time=now+.02;
-      while(time<now+.09&&!cur.cancelRepeat){
+      while(time<now+audio.lookAhead&&!cur.cancelRepeat){
         const begin=firstIndex(),end=lastIndex();
         const beat=60/c.bpm;
         if(intro){
@@ -858,7 +858,7 @@ function mount(box,m,options={}) {
         const lap=turn,played=fullTurns,whole=fromTop;
         // Preparar la postura en la última parte del paso previo. Con seisillos
         // rápidos nunca invadir dos ataques ni adelantar el cursor de la tab.
-        const prep=cue(at-Math.min(.09,step*.63),()=>{
+        const prep=cue(at-audio.preparation(previousStep??step),()=>{
           cur.hand.prepare(n.index,(at-ctx.currentTime)*1000);
         });
         const id=cue(at,()=>{
@@ -884,6 +884,7 @@ function mount(box,m,options={}) {
             cur.cancelRepeat=null;
           };
         }
+        previousStep=step;
         next++;
         time+=step;
       }

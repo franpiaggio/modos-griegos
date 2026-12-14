@@ -15,6 +15,11 @@ export const lenses=`<button type="button" data-view3="panorama" title="Ver la g
 const cameras={tab:[.37,-.14,false],frente:[.36,-.17,true],angulo:[.62,.29,true],plano:[0,0,false],rayos:[.32,.16,true]};
 function caption(e){
   if(e.rest || !e.notes.length)return 'Silencio';
+  if(e.chordName){
+    const index=e.notes.filter(n=>n.d===1);
+    const bar=index.length>1?' · Cejilla en el traste '+index[0].f:'';
+    return 'Acorde de '+esc(e.chordName)+bar;
+  }
   const single=e.notes.length===1;
   const names=e.notes.map(({s,f,d,name})=>{
     if(f==null)return 'Apagada · '+s+'ª';
@@ -111,10 +116,10 @@ export function createLens(root,{request,goTo,reset}){
     if(delta<1){
       last=blendPose(from,to,delta);
       // La nota resaltada y el contador pertenecen al reloj del audio.
-      if(target!==event)last={...last,hot:from.hot,barY:from.barY};
+      if(target!==event)last={...last,hot:from.hot,pressure:from.pressure};
       request();
     }else{
-      last=target!==event&&from?{...to,hot:from.hot,barY:from.barY}:to;
+      last=target!==event&&from?{...to,hot:from.hot,pressure:from.pressure}:to;
       duration=0;
     }
     const scale=Math.min(Math.max(1.15,ratio),1.84,Math.sqrt(510000/(w*h)));

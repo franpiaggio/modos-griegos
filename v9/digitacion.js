@@ -8,8 +8,89 @@ const slide = e => e?.tech === '/' || e?.tech === '\\';
 const legato = e => e?.tech === 'h' || e?.tech === 'p';
 const single = e => e?.notes?.length === 1 ? e.notes[0] : null;
 
+// Números de mano izquierda bajo la tablatura de las hojas de Gallardo
+// (Pilares 2 y 3). El punto deja a criterio del digitador una indicación
+// ausente o contradictoria, como el Am que repite los trastes de G.
+const majorFifth = '1422214', minorFifth = '1433214', majorSixth = '14332114', minorSixth = '14331114';
+const maj7Fifth = '14212214', m7Fifth = '14313214', dom7Fifth = '14213314';
+const halfDimFifth = '14213214', dimFifth = '14213213';
+const maj7Sixth = '1421321414', m7Sixth = '1431311414';
+const halfDimSixth = '1421313314', dimSixth = '1421313213';
+const reverse = s => [...s].reverse().join('');
+const both = s => s + reverse(s);
+const link = (a,b) => a + reverse(b) + a;
+// En las vueltas de la tríada mayor de sexta la última cifra impresa
+// es 3 tras un salto de cuatro trastes desde el meñique. Dejar libre el
+// último dedo permite retomar el índice de la posición original.
+const majorReturn = '4112334.';
+const minorLink = '14...14411...4.';
+const scores = {
+  'triadas-y-dominante-1-arpegios-triadas-en-sexta': [
+    majorSixth + majorReturn + both(minorSixth), both(minorSixth) + majorSixth + majorReturn,
+    majorSixth + majorReturn + both(minorSixth), both(halfDimSixth)
+  ],
+  'triadas-y-dominante-2-arpegios-triadas-en-quinta': [
+    both(majorFifth) + both(minorFifth), both(minorFifth) + both(majorFifth),
+    both(majorFifth) + '.'.repeat(14), both(halfDimFifth)
+  ],
+  'triadas-y-dominante-3-arpegios-dominantes': [both(dom7Fifth),both(maj7Sixth),both(dom7Fifth),both(maj7Sixth)],
+  'triadas-y-dominante-4-articulando-registros': [
+    majorFifth + majorReturn + minorLink, minorLink + majorFifth + majorReturn,
+    majorFifth + '41......' + minorLink, link(halfDimFifth,halfDimSixth)
+  ],
+  'con-septima-1-arpegios-septima-en-quinta': [
+    both(maj7Fifth) + both(m7Fifth), both(m7Fifth) + both(maj7Fifth), both(dom7Fifth) + both(m7Fifth), both(halfDimFifth).repeat(2)
+  ],
+  'con-septima-2-arpegios-septima-en-sexta-hoja-1': [both(maj7Sixth),both(m7Sixth),both(m7Sixth),both(maj7Sixth)],
+  'con-septima-2-arpegios-septima-en-sexta-hoja-2': [both(maj7Sixth),both(m7Sixth),both(halfDimSixth),both(dimSixth)],
+  'con-septima-3-articulando-registros-hoja-1': [link(maj7Fifth,maj7Sixth),link(m7Fifth,m7Sixth),link(m7Fifth,m7Sixth),link(maj7Sixth,maj7Fifth)],
+  'con-septima-3-articulando-registros-hoja-2': [link(maj7Sixth,dom7Fifth),link(m7Sixth,m7Fifth),link(halfDimFifth,halfDimSixth),link(dimFifth,dimSixth)],
+  'con-septima-4-descensos-y-ascensos-por-escala-hoja-1': [
+    maj7Fifth + reverse(m7Fifth), m7Fifth + reverse(maj7Fifth), dom7Fifth + reverse(m7Fifth), halfDimFifth + dimFifth, '.'.repeat(16)
+  ],
+  'con-septima-4-descensos-y-ascensos-por-escala-hoja-2': [
+    maj7Sixth + '414113', '1341' + m7Sixth + '..', '........' + maj7Sixth.slice(0,8),
+    '14' + reverse(m7Sixth) + halfDimSixth.slice(0,8) + dimSixth.slice(0,8)
+  ]
+};
+
+// Se indican los destinos de los deslizamientos en la secuencia sin
+// barras. Algunas figuras cambian de renglón durante el desplazamiento.
+const shifts = {
+  'triadas-y-dominante-4-articulando-registros': [7,22,37,52,67,82],
+  'con-septima-3-articulando-registros-hoja-1': [8,34,60,88],
+  'con-septima-3-articulando-registros-hoja-2': [10,38],
+  'con-septima-4-descensos-y-ascensos-por-escala-hoja-1': [8,16,24,32,40,48],
+  'con-septima-4-descensos-y-ascensos-por-escala-hoja-2': [10,20,30,40,50,60],
+  'sweep-picking-2-triadas-cueradas-5-y-6': [9,26,43,59],
+  'sweep-picking-3-tetradas-cuerdas-5-y-6': [8,16,24,40,48,56,73,82,91,100,109,118]
+};
+export function scoreArpeggios(events,{exercise,rows}={}) {
+  const key = id(exercise).replace(/^ejercicios-(?:arpegios-|4-)/,'');
+  const source = scores[key], slides = shifts[key] || [];
+  const topSweep = key === 'sweep-picking-1-triadas-cuerda-1-y-2';
+  if (!rows || (!source && !slides.length && !topSweep)) return events;
+  if (source && (source.length !== rows.length || rows.some((r,k) => r.length !== source[k].length))) return events;
+  const written = source?.join('');
+  return events.map((e,i) => {
+    const n = single(e), prev = single(events[i-1]);
+    if (!fret(n)) return e;
+    const d = digit(written?.[i]);
+    const marked = d && !digit(e.fingers?.[0]) && !digit(n.d) && !digit(n.finger) ? {...e,fingers:[d]} : e;
+    // El «simile» del primer barrido repite el pull-off de la prima
+    // en cada célula, como en las variantes mayor y menor de Técnica.
+    if (topSweep && !e.tech && !e.ann && n.s === 1 && prev?.s === 1 && n.f < prev.f) {
+      return {...marked, tech:'p'};
+    }
+    if (slides.includes(i) && !e.tech && prev?.s === n.s && prev.f !== n.f) {
+      return {...marked, tech:n.f > prev.f ? '/' : '\\'};
+    }
+    return marked;
+  });
+}
+
 // En los ejercicios cromáticos el par de dedos es parte de la consigna.
-// El resto de las indicaciones se obtiene de la geometría de cada frase.
+// Las cifras de los arpegios originales ya viajan en cada evento.
 export function hasWrittenFingers(seq, { variant, heading } = {}) {
   const name=id(variant), title=String(heading || variant?.label || seq[0]?.ann || '');
   return /^(?:2n-)?[1-4]-?[1-4]$|^1234/.test(name) || /dedos\s+[1-4]\s*[-–]\s*[1-4]/i.test(title);
@@ -82,6 +163,59 @@ function scaleCells(seq, exercise) {
     const top = high - low === 2 ? 3 : 4;
     group.forEach(({ f }, j) => { out[i + j] = f === low ? 1 : f === high ? top : middle; });
     i += 5;
+  }
+  return out;
+}
+
+// Reconocer la figura por las cuerdas y los intervalos de la tab, incluso
+// si está transportada o vuelve en sentido contrario. El cifrado también
+// aparece sobre ejercicios de escala y por sí solo no define una postura.
+function arpeggioCells(seq, exercise) {
+  const out = [];
+  if (!/arpegio|sweep/.test(id(exercise))) return out;
+  const boundary = e => e.rest || slide(e) || (e.ann && !/^(simile|≈)$/i.test(e.ann));
+  for (let i = 0; i < seq.length; i++) {
+    const first = single(seq[i]);
+    if (!fret(first) || seq[i].rest || slide(seq[i])) continue;
+    if (first.s === 1) {
+      // Barrido en las dos agudas. Al volver a la prima sigue disponible
+      // el índice, salvo que deba bascular en el mismo traste.
+      const low = single(seq[i + 1]), b = single(seq[i + 2]), back = single(seq[i + 3]);
+      if (low?.s !== 1 || b?.s !== 2 || back?.s !== 1 || low.f !== back.f || !fret(low)) continue;
+      const span = first.f - low.f, middle = b.f - low.f + 1;
+      if (span < 3 || span > 5 || !digit(middle) || seq.slice(i + 1, i + 4).some(boundary)) continue;
+      out[i] = 4;
+      out[i + 1] = out[i + 3] = 1;
+      out[i + 2] = middle;
+      i += 3;
+      continue;
+    }
+    if (first.s < 5) continue;
+    for (const dir of [1, -1]) {
+      const run = [first];
+      for (let j = i + dir; seq[j]; j += dir) {
+        const n = single(seq[j]), prev = run.at(-1);
+        if (!fret(n) || n.s === 1 || n.f < first.f || n.f > first.f + 4) break;
+        if (n.s > prev.s || (n.s === prev.s && n.f <= prev.f)) break;
+        if (boundary(seq[dir > 0 ? j : j + 1]) || seq[j].rest || slide(seq[j])) break;
+        run.push(n);
+      }
+      const [, third, fifth, octave, high] = run;
+      if (third?.s !== first.s || fifth?.s !== first.s - 1) continue;
+      if (![3, 4].includes(third.f - first.f) || fifth.f !== first.f + 2) continue;
+      // En la tríada mayor con raíz en quinta, el medio rueda por tres
+      // cuerdas. En la forma de sexta el anular cubre la quinta y la cuarta.
+      const seventh = octave?.s === first.s - 2 && octave.f < fifth.f;
+      let pattern;
+      if (third.f === first.f + 4) {
+        if (first.s === 6) pattern = seventh ? maj7Sixth : majorSixth;
+        else if (seventh) pattern = octave.f === first.f ? dom7Fifth : maj7Fifth;
+        else if (octave?.s === 3 && octave.f === fifth.f && high?.s === 2 && high.f === fifth.f) pattern = majorFifth;
+      }
+      run.forEach((n, k) => {
+        out[i + dir * k] = digit(pattern?.[k]) || Math.min(4, n.f - first.f + 1);
+      });
+    }
   }
   return out;
 }
@@ -194,6 +328,7 @@ function pivot(seq, i) {
 export function fingerings(seq, options = {}) {
   const hints = written(seq, options);
   const scales = scaleCells(seq, options.exercise);
+  const arpeggios = arpeggioCells(seq, options.exercise);
   const result = seq.map(e => (e.notes || []).map(() => 0));
   // Programación dinámica por frase. Elegir un dedo mirando solo la nota actual
   // hace que la mano se desplace de más al volver por las mismas cuerdas.
@@ -212,7 +347,8 @@ export function fingerings(seq, options = {}) {
     if (e.rest || (!linked && !chords && e.ann && !/^(simile|≈)$/i.test(e.ann))) finish();
     if (e.rest || !e.notes?.some(fret)) return;
     const fixed = e.notes.map((n, j) => digit(e.fingers?.[j]) || digit(n.d)
-      || digit(n.finger) || (e.notes.length === 1 ? digit(hints[i]) || digit(scales[i]) : 0));
+      || digit(n.finger) || (e.notes.length === 1
+        ? digit(hints[i]) || digit(scales[i]) || digit(n.suggestedFinger) || digit(arpeggios[i]) : 0));
     const choices = e.notes.length === 1
       ? melody(e.notes[0], fixed[0], e.tech, linked || slide(seq[i + 1]) || legato(seq[i + 1]))
       : chord(e.notes, fixed);

@@ -123,10 +123,15 @@ export function stop() {
 
 export const isPlaying = () => timer !== null;
 
+// Dar tiempo al cruce de cuerdas, aun en equipos que dibujan pocos
+// cuadros por segundo. El intervalo disponible es el de la nota previa.
+export const preparation = interval => Math.min(.14,interval*.63);
+export const lookAhead = .17;
+
 /**
  * Reproduce una secuencia de notas. startIndex solo afecta a la primera vuelta.
  * bpm y loop aceptan también funciones para cambiarlos sin cortar la frase.
- * Programa con 120 ms de anticipación para que el tempo no se corra.
+ * Programa con anticipación para que el tempo no se corra.
  */
 export function play(seq, { bpm = 80, loop = false, startIndex = 0, onPrepare, onNote = () => {}, onEnd = () => {} } = {}) {
   stop();
@@ -134,11 +139,13 @@ export function play(seq, { bpm = 80, loop = false, startIndex = 0, onPrepare, o
   ensure();
   let i = Number.isInteger(startIndex) && startIndex >= 0 && startIndex < seq.length ? startIndex : 0;
   let t = ctx.currentTime + 0.08;
+  const windowSize = onPrepare ? lookAhead : .12;
+  let previousStep;
   timer = setInterval(() => {
     const now = ctx.currentTime;
     const tempo = Number(typeof bpm === 'function' ? bpm() : bpm);
     const step = 30 / (Number.isFinite(tempo) && tempo > 0 ? tempo : 80); // corcheas
-    while (t < now + 0.12) {
+    while (t < now + windowSize) {
       if (i >= seq.length) {
         if (!(typeof loop === 'function' ? loop() : loop)) {
           if (t > now) return;
@@ -148,7 +155,7 @@ export function play(seq, { bpm = 80, loop = false, startIndex = 0, onPrepare, o
           onEnd();
           return;
         }
-        if (t + step >= now + 0.12) return;
+        if (t + step >= now + windowSize) return;
         i = 0;
         t += step; // respiro al repetir
       }
@@ -158,8 +165,9 @@ export function play(seq, { bpm = 80, loop = false, startIndex = 0, onPrepare, o
       trackSource(active, playAt(n.midi, t, step));
       if(onPrepare) {
         const attack=t;
-        scheduleMark(visuals,attack-Math.min(.09,step*.63),()=>onPrepare(n.key,(attack-ctx.currentTime)*1000));
+        scheduleMark(visuals,attack-preparation(previousStep??step),()=>onPrepare(n.key,(attack-ctx.currentTime)*1000));
       }
+      previousStep=step;
       scheduleMark(visuals, t, () => onNote(n.key));
       i++;
       t += step;

@@ -1,6 +1,7 @@
 // Verificaciones sin dependencias ni acceso a la red. Ejecutar con Node 22.7 o posterior.
 import assert from 'node:assert/strict';
 import './verificar-apoyos.mjs';
+import './verificar-digitacion.mjs';
 import { readFileSync } from 'node:fs';
 import { lessons } from './lecciones.js';
 import { CHAPTERS, infoItems } from './logros.js';
@@ -38,6 +39,7 @@ assert.deepEqual(strings, [6,5,4,3,2,1]);
 store.set('prueba', { nota:'Re' });
 assert.equal(store.get('prueba').nota, 'Re');
 
+const grips=new Map();
 let total = 0, rounds = 0, positions = 0, notes = 0;
 for (const c of CHAPTERS) {
   assert.equal(c.pl.secs.length, lessons[c.id].length);
@@ -54,6 +56,8 @@ for (const c of CHAPTERS) {
         assert.equal(tasks.length, 3);
         for (const t of tasks) {
           rounds++;
+          assert.deepEqual(t.grip.map(n=>midiOf(n.s,n.f)),t.backing);
+          grips.set(JSON.stringify(t.grip),t.grip);
           assert.doesNotMatch([t.title,t.goal,t.why].join(' '), /undefined|NaN/);
           assert.ok(t.path.length && t.path.every(p=>t.points.includes(p)));
           assert.equal(t.points.length, new Set(t.points.map(p=>p.s+'-'+p.f)).size);
@@ -79,6 +83,20 @@ for (const c of CHAPTERS) {
     }
   }
 }
+// El botón Acorde muestra cada apoyo de la forma que se escucha,
+// incluida la cejilla completa de los acordes con raíz en quinta y sexta.
+for(const grip of grips.values()){
+  const pose=placement(grip);
+  const {xyz}=solvePose(pose);
+  for(const {s,f,d} of grip){
+    const goal=d===1&&pose.bar?contact(s,f):pose.keys[d-1];
+    let closest=Infinity;
+    for(const [i,[digit]] of fingerIds.entries())if(digit===d)
+      closest=Math.min(closest,Math.hypot(...goal.map((v,j)=>v-xyz[3*i+j])));
+    assert.ok(closest<3,'Falta un contacto en el acorde '+JSON.stringify(grip));
+  }
+}
+console.log(grips.size,'formas de acorde verificadas con sus notas de acompañamiento.');
 assert.equal(total,37);
 assert.equal(MATERIAL.length,66);
 for (const m of MATERIAL) {

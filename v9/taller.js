@@ -6,6 +6,7 @@ import { posMarks, modePos, arpMarks, chordShape, chordFret, chordName } from '.
 import { PILARES } from './pilares.js';
 import { attachNeck, neckButton } from './mastil.js';
 import { handButton, bindHand } from './mano.js';
+import { fingerings } from './digitacion.js';
 import * as audio from './audio.js';
 
 const nn = note => noteName(note, prefs.notation);
@@ -14,7 +15,10 @@ const pretty = iv => iv.replace(/b/g, '♭').replace('#', '♯');
 const chord = ([r, type]) => chordName(parseNote(r), type);
 const voicing = ([r, type], s) => {
   const f = chordFret(parseNote(r), type, s);
-  return chordShape(type, s)[0].flatMap((x, i) => x == null ? [] : [midiOf(6-i, f+x)]);
+  const [frets, fingers] = chordShape(type, s);
+  const grip = frets.flatMap((x, i) => x == null ? [] :
+    [{s:6-i, f:f+x, d:fingers[i], midi:midiOf(6-i, f+x)}]);
+  return {grip, backing:grip.map(p=>p.midi)};
 };
 
 // Una ronda recorre parte de una octava a partir de la tónica indicada.
@@ -27,9 +31,15 @@ function round({ root, type, s, marks, steps, title, goal, why, base, color, sca
     const iv = formula.find(x => ivSemis(x) === mod(midi-notePc(tonic)));
     return { s, f, d: f === 0 ? 0 : d, midi, iv, name: nn(transpose(tonic, iv)), color: iv === color };
   }).sort((a,b) => a.midi-b.midi);
+  if (!scale) {
+    // La ronda a veces pide solo tres notas. Resolver antes la figura
+    // completa conserva el dedo que se usará al añadir la siguiente cuerda.
+    const digits = fingerings(points.map(p => ({notes:[p]})), {exercise:'arpegio'});
+    points.forEach((p,i) => { p.suggestedFinger = digits[i][0]; });
+  }
   const start = points.find(p => p.s === s && p.iv === '1').midi;
   const path = steps.map(i => points.find(p => p.midi === start + (i === formula.length ? 12 : ivSemis(formula[i]))));
-  return { points, path, title, goal, why, base: chord(base), backing: voicing(base,s) };
+  return { points, path, title, goal, why, base: chord(base), ...voicing(base,s) };
 }
 
 const pentaKey = { 'penta-menor':'penta', 'penta-mayor':'penta', blues:'blues', 'blues-mayor':'mixo' };
@@ -188,13 +198,13 @@ function extensions(i,v) {
     const goal = u<0 ? 'Empezá por las cuatro notas del acorde de base.' : 'Tocá el arpegio del '+(u===0?'III':'V')+' sobre el acorde de base.';
     // Buscamos una posición por encima del bajo. Si ambas raíces caen
     // demasiado graves, desplazamos la posición de quinta una octava.
-    const low = [5,6].map(string=>voicing(b.base,string)).sort((a,b)=>a[0]-b[0])[0];
-    const valid = [6,5].filter(s => midiOf(s,chordFret(parseNote(r),t,s)) >= low[0]);
+    const low = [5,6].map(string=>voicing(b.base,string)).sort((a,b)=>a.backing[0]-b.backing[0])[0];
+    const valid = [6,5].filter(s => midiOf(s,chordFret(parseNote(r),t,s)) >= low.backing[0]);
     const string = valid.length ? valid[(v+k)%valid.length] : 5;
     const fret = chordFret(parseNote(r),t,string) + (valid.length ? 0 : 12);
     const descending = v%2;
     const task = arpeggio(r,t,string,descending?[3,2,1,0]:[0,1,2,3],goal+(descending?' Bajá desde la séptima.':''),why,b.base,fret);
-    task.backing=low;
+    Object.assign(task,low);
     task.degrees=task.path.map(p=>fromBase(p.iv));
     task.points.forEach(p=>{
       p.fromBase=fromBase(p.iv);
@@ -243,14 +253,14 @@ function neck(r) {
 
 const speeds = [.5,.75,1,1.25,1.5];
 const describe = p => p.name+' · '+position(p)+' · grado '+pretty(p.fromBase || p.iv);
-const handStep = ({s, f, d, name}) => ({notes:[{s, f, d, name}]});
+const handStep = ({s, f, d, name, suggestedFinger}) => ({notes:[{s, f, d, name, suggestedFinger}]});
 const repeatIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 3 8"/></svg>';
 
 export function mountExercise(el, chapterId, sectionIndex, onComplete) {
   let variation=0, rounds=fretboardRounds(chapterId,sectionIndex), number=0, cursor=0;
   let spatial, hand, root, board, sequence, status, transport, replay, next, help, trace, practice;
   let guided=true, labels='notes', done=false, marked=false, free=false;
-  let playing=false, looping=false, audition=-1, picked=null;
+  let playing=false, looping=false, audition=-1, picked=null, playingChord=false;
   let speed=store.get('taller.speed',1);
   if (!speeds.includes(speed)) speed=1;
   const timers=new Set(), sources=new Set();
@@ -268,9 +278,9 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
   }
 
   function stop() {
-    const refresh = playing || audition!==-1 || picked;
+    const refresh = playing || playingChord || audition!==-1 || picked;
     hand?.cancel();
-    playing=false; audition=-1; picked=null;
+    playing=false; playingChord=false; audition=-1; picked=null;
     for(const id of timers) clearTimeout(id);
     timers.clear();
     for(const src of sources) { try { src.stop(); } catch {} }
@@ -298,7 +308,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
       r.path.slice(index).forEach((p,i)=>{
         const delay=step*i+intro;
         track(audio.noteAt(p.midi,when+delay,.34,.75));
-        schedule(()=>hand.prepare(index+i,(when+delay-ctx.currentTime)*1000),(delay+lead-Math.min(.09,step*.63))*1000);
+        schedule(()=>hand.prepare(index+i,(when+delay-ctx.currentTime)*1000),(delay+lead-audio.preparation(step))*1000);
         schedule(()=>{ audition=index+i; update(); },(delay+lead)*1000);
       });
       schedule(()=>{
@@ -324,7 +334,8 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
     const miss=picked && !done && !free ? picked : null;
     const active=sample || (!miss && picked);
     // Al escuchar seguimos el audio. Sin guía queda visible la última nota tocada.
-    if (sample) hand.show(audition,playing);
+    if (playingChord) hand.show({notes:r.grip,chordName:r.base});
+    else if (sample) hand.show(audition,playing);
     else if (picked) hand.show(handStep(picked));
     else hand.show(guided && target ? cursor : Math.max(0, cursor-1));
     const touched=new Set(r.path.slice(0,cursor));
@@ -337,7 +348,10 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
       const hidden=labels==='hidden' && !done && !touched.has(p) && p!==active;
       b.querySelector('span').textContent=labels==='degrees'?pretty(p.fromBase || p.iv):hidden?'·':p.name;
     });
-    spatial?.set({
+    spatial?.set(playingChord ? {
+      points:r.grip.map(p=>({...p,label:String(p.d)})), active:r.grip.map((_,i)=>i),
+      guide:[],hit:[],miss:[]
+    } : {
       points:r.points.map((p,i)=>({s:p.s, f:p.f, name:p.name, label:board[i].querySelector('span').textContent, role:dot(p)||'normal'})),
       guide:guided && target?[r.points.indexOf(target)]:[],
       hit:free?[]:[...touched].map(p=>r.points.indexOf(p)),
@@ -371,7 +385,8 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
     meter.classList.toggle('is-done',done && !free && !sample);
     root.querySelectorAll('[data-label]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.label===labels)));
     let message;
-    if(active) message=describe(active);
+    if(playingChord) message='Acorde de '+r.base;
+    else if(active) message=describe(active);
     else if(free) message='Tocá cualquier nota del diapasón.';
     else if(done) message=r.why;
     else if(miss) {
@@ -384,7 +399,7 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
   }
 
   function select(i) {
-    if(playing || audition!==-1) stop();
+    if(playing || playingChord || audition!==-1) stop();
     const r=current(), p=r.points[i];
     audio.pluck(p.midi);
     if(free || done || p!==r.path[cursor]) {
@@ -463,7 +478,10 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
       store.set('taller.speed',speed);
       if(playing) sound(Math.max(audition,0));
     };
-    spatial=attachNeck({button:get('[data-neck3d]'),flat:get('.wk-neck'),scope:'guided',points:r.points,onPick:select});
+    spatial=attachNeck({button:get('[data-neck3d]'),flat:get('.wk-neck'),scope:'guided',points:r.points,onPick(i){
+      if(playingChord)audio.pluck(r.grip[i].midi);
+      else select(i);
+    }});
     hand=bindHand(get('[data-hand]'),r.path.map(handStep),{neck:()=>spatial});
     update();
   }
@@ -482,7 +500,16 @@ export function mountExercise(el, chapterId, sectionIndex, onComplete) {
         b.setAttribute('aria-pressed',String(looping));
         if(!looping && playing) stop();
         break;
-      case 'base': stop(); track(...audio.playChord(current().backing)); break;
+      case 'base':
+        stop();
+        track(...audio.playChord(current().backing));
+        if(get('[data-hand]').getAttribute('aria-pressed')==='true'){
+          playingChord=true;
+          update();
+          // La forma acompaña al rasgueo sin cambiar el paso de la ronda.
+          schedule(()=>{ playingChord=false; update(); },1900);
+        }
+        break;
       case 'hint':
         guided=!guided;
         if(guided) picked=null;

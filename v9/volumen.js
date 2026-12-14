@@ -87,8 +87,14 @@ function vertices(g,pose,ratio,light) {
     const strength=clamp(.26+.53*diffuse+.13*sky+.09*rim,0,1);
     const spec=Math.max(0,-nx*.29-ny*.35+nz*.889)**18*24;
     const [f,k]=surface.tags[i/3];
-    // En la cejilla puede sonar la primera cuerda bajo la falange media.
-    const pressure=f===1 && pose.barY!=null ? clamp(1-Math.abs(p[i+1]-pose.barY)/12,0,1) : k;
+    // En un balanceo o una cejilla el apoyo se desplaza por la cara
+    // inferior del dedo. Iluminar la altura de cada cuerda que suena.
+    const marks=pose.pressure[f-1];
+    let pressure=k;
+    if(marks){
+      pressure=0;
+      for(const y of marks)pressure=Math.max(pressure,1-Math.abs(p[i+1]-y)/8);
+    }
     const t=f?pressure*hot[f-1]:0;
     const mix=clamp(1.7*t,0,1);
     const nail=surface.nails[i/3];
@@ -101,7 +107,6 @@ function vertices(g,pose,ratio,light) {
 export function drawHand(ctx,g,placement,ratio=1,light=false,rays=false) {
   const W=Math.round(g.w*ratio),H=Math.round(g.h*ratio);
   const pose=solvePose(placement);
-  pose.barY=placement.barY;
   vertices(g,pose,ratio,light);
   let cache=buffers.get(ctx);
   if(!cache||cache.W!==W||cache.H!==H){

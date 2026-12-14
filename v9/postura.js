@@ -92,10 +92,10 @@ export function placement(notes,low=1,plan={}){
   const position=plan.base??(guide.length?Math.max(1,mean(guide.map(n=>n.f-n.d+1))):Math.max(1,low));
   const slots=neutral.map((_,i)=>contact(3,position+i)[0]);
   const refs=guide.map(n=>tip(n,guide));
-  const y=clamp(refs.length?mean(refs.map(p=>p[1])):0,-20,21);
+  const y=plan.stance?.y??clamp(refs.length?mean(refs.map(p=>p[1])):0,-20,21);
   const index=shape.filter(n=>n.d===1).sort((a,b)=>b.s-a.s);
   const bar=index.length>1&&index[0].s-index.at(-1).s>=4&&index.every(p=>p.f===index[0].f)?1:0;
-  const origin=mean(slots)+(guide.length?mean(refs.map(([x],i)=>x-slots[guide[i].d-1])):0);
+  const origin=plan.stance?.x??mean(slots)+(guide.length?mean(refs.map(([x],i)=>x-slots[guide[i].d-1])):0);
   let root=[origin,-48+y*.68,9+y*.44];
   const keys=neutral.map((dx,i)=>{
     const n=i===0?index[0]:shape.find(p=>p.d===i+1);
@@ -105,9 +105,28 @@ export function placement(notes,low=1,plan={}){
     // conservan su curva natural en vez de extenderse al máximo.
     const x=origin+dx*clamp(slots[2]-slots[1],17,25);
     const [tx,ty,tz]=near?tip(near,guide):[x,y+[-2,1.5,.5,-4][i],2];
-    return [tx,ty,tz+(near?3.35:4.4+[.8,0,.5,1.1][i])];
+    const prep=plan.stance?.ready[i];
+    if(prep){
+      const {point,amount}=prep;
+      return [tx+clamp(point[0]-tx,-18,18)*amount,ty+clamp(point[1]-ty,-18,18)*amount,
+        mix(6.8,point[2]+2.65,amount)];
+    }
+    return [tx,ty,tz+(near?2.95:4.1+[.8,0,.5,1.1][i])];
   });
+  const tilt=plan.stance?.tilt||0;
+  root[1]-=14*tilt;
+  root[2]-=16*tilt*clamp((19-y)/10,.25,1);
   if(bar)root=barPose(keys[0]).root;
+  // El meñique es el más corto. Moderar el balanceo para que llegue
+  // incluso cuando toca el extremo de una extensión sobre las graves.
+  if(!bar && plan.stance){
+    const reach=keys[3][0]-root[0]-32;
+    const high=Math.hypot(reach,keys[3][1]-root[1],keys[3][2]-root[2]+9);
+    if(high>66){
+      if(shape.some(p=>p.d===4))root[1]+=high-66;
+      else keys[3][1]-=high-66;
+    }
+  }
   const hot=neutral.map((_,i)=>played.some(n=>n.d===i+1)?1:0);
   const down=neutral.map((_,i)=>shape.some(n=>n.d===i+1)?1:0);
   // Evitar que una yema libre atraviese un dedo que se extendió a otro traste.
@@ -118,10 +137,17 @@ export function placement(notes,low=1,plan={}){
   // Acotar los libres entre dos apoyos fijos sin alterar la digitación.
   for(let i=1;i<4;i++)if(!down[i])keys[i][0]=Math.max(keys[i][0],keys[i-1][0]+gap);
   for(let i=2;i>=0;i--)if(!down[i])keys[i][0]=Math.min(keys[i][0],keys[i+1][0]-gap);
-  const rock=neutral.map((_,i)=>plan.rock?.d===i+1?plan.rock.amount:0);
-  const sounding=played.find(p=>p.d===1);
-  const barY=bar&&sounding?contact(sounding.s,sounding.f)[1]:null;
-  return {root,keys,hot,down,bar,barY,rock,pull:plan.pull,hammer:plan.hammer,slide:plan.slide,roll:plan.roll};
+  // En trastes estrechos el dedo intermedio espera a un costado de
+  // la cuerda si no cabe entre dos apoyos de la digitación escrita.
+  if(gap<12)for(let i=1;i<3;i++)if(!down[i]&&down[i-1]&&down[i+1]){
+    const away=Math.sqrt(12**2-gap**2);
+    keys[i][1]=Math.max(keys[i][1],Math.max(keys[i-1][1],keys[i+1][1])+away);
+  }
+  const rock=neutral.map((_,i)=>plan.rock?.d===i+1?1:0);
+  const depth=rock.map(on=>on?plan.rock.depth:0);
+  const pressure=neutral.map((_,i)=>(bar&&i===0) || rock[i]
+    ? played.filter(p=>p.d===i+1).map(p=>contact(p.s,p.f)[1]) : null);
+  return {root,keys,hot,down,bar,pressure,rock,depth,pull:plan.pull,hammer:plan.hammer,slide:plan.slide,roll:plan.roll};
 }
 export function blendPose(a,b,t){
   if(t<=0)return a;
@@ -139,11 +165,16 @@ export function blendPose(a,b,t){
     // El dedo que sigue sonando sale al final. El de apoyo tiene tiempo
     // para llegar antes a la cuerda nueva, sin cortar la nota en curso.
     const out=held&&!lands&&a.hot[i]>.5;
+    const crossing=lands&&!held&&b.hot[i]>.5&&a.hot.some((v,j)=>v>.5&&Math.abs(a.keys[j][1]-p[1])>5);
     // Al desplazarse de posición todos siguen la palma en el eje del mástil.
     const phase=Math.abs(p[0]-prev[0])>2?ease:hammer?smooth((t-.41)/.59):pull?smooth((t-.38)/.62):
-      out?smooth((t-.4)/.60):held&&lands&&a.hot[i]<.5?smooth(t/.83):ease;
+      out?smooth((t-.4)/.60):crossing?smooth(t/.78):
+      held&&lands&&a.hot[i]<.5?smooth(t/.83):ease;
     const q=interpolate(prev,p,phase);
     if(slide||roll)return q;
+    // La yema que deja de sonar se aparta tarde. Los dedos que ya
+    // estaban libres no tienen por qué despegar juntos.
+    if(out && shift<17)q[2]=mix(prev[2],p[2],smooth((t-.4)/.6));
     if(pull)q[1]-=2.2*Math.sin(phase*Math.PI);
     if(hammer)q[2]+=1.2*Math.sin(Math.PI*phase);
     // Un traslado necesita despeje. Un cambio de presión vertical, no.
@@ -153,8 +184,12 @@ export function blendPose(a,b,t){
     }
     return q;
   });
-  return {root:interpolate(a.root,b.root),keys,barY:t<.82?a.barY:b.barY,bar:mix(a.bar,b.bar,ease),
-    rock:interpolate(a.rock,b.rock),hot:interpolate(a.hot,b.hot,smooth((t-.64)/.36)),down:interpolate(a.down,b.down)};
+  // Al dejar la cuerda se afloja la presión desde el último apoyo.
+  // Interpolar también la profundidad simularía una pasada en reversa.
+  const rock=interpolate(a.rock,b.rock);
+  const depth=rock.map((w,i)=>w?mix(a.depth[i]*a.rock[i],b.depth[i]*b.rock[i],ease)/w:0);
+  return {root:interpolate(a.root,b.root),keys,pressure:t<.82?a.pressure:b.pressure,bar:mix(a.bar,b.bar,ease),
+    rock,depth,hot:interpolate(a.hot,b.hot,smooth((t-.64)/.36)),down:interpolate(a.down,b.down)};
 }
 export function solvePose(pose) {
   const {root,keys,hot}=pose;
@@ -177,15 +212,29 @@ export function solvePose(pose) {
       for(let t=lo;t<=hi;t+=step){
         const v=unit([clamp(dx/80,-.38,.38),Math.sin(t),-Math.cos(t)]);
         const p=sub(goal,mul(v,distal)), dist=len(sub(p,mcp));
-        const err=10*Math.max(0,dist-a-b+1,a-b+3-dist)+Math.abs(t-(.24+(reach-57)*.009-(pose.rock?.[i]||0)*.21))
+        const err=10*Math.max(0,dist-a-b+1,a-b+3-dist)+Math.abs(t-(.24+(reach-57)*.009))
           +Math.max(0,.61*(a+b)-dist)*.07;
         if(err>=best)continue;
         const mid=two(mcp,p,a,b,pole),qr=unit(sub(p,mid));
         const flex=Math.acos(clamp((dist*dist-a*a-b*b)/(2*a*b),-1,1));
         const last=Math.acos(clamp(dot(qr,v),-1,1));
-        const loss=err+2*(Math.abs(last-(.64+.16*(pose.rock?.[i]||0))*flex)+3*Math.max(0,last-1.34,flex-1.78));
+        const loss=err+2*(Math.abs(last-.64*flex)+3*Math.max(0,last-1.34,flex-1.78));
         if(loss<best){best=loss;dir=v;dip=p;chosen=t;}
       }
+    }
+    // De la punta a la cara inferior de la falange distal. La coordenada
+    // de presión recorre las cuerdas, la punta se mantiene junto al bordón.
+    const rock=pose.rock[i];
+    if(rock){
+      const weight=rock,depth=pose.depth[i];
+      const angle=depth<=1?mix(.62,1.12,depth):mix(1.12,1.45,depth-1);
+      const axis=[0,Math.sin(angle),-Math.cos(angle)];
+      const normal=[0,-Math.cos(angle),-Math.sin(angle)];
+      const pad=(depth<1?mix(3.35,6.7,depth):6.7)*(i===3?.86:1);
+      const along=distal*.92-depth*8.8;
+      const pivot=sub(sub(goal,mul(axis,along)),mul(normal,pad));
+      dir=unit(add(mul(dir,1-weight),mul(axis,weight)));
+      dip=add(mul(dip,1-weight),mul(pivot,weight));
     }
     if(!i&&bar){
       const straight=barPose(keys[0]);
@@ -201,6 +250,7 @@ export function solvePose(pose) {
     transforms[j-2]=frame(j-2,dir,lateral);
   }
   const thumbBase=joints[23], thumbTarget=add(root,[-12,56,-33]);
+  thumbTarget[1]=clamp(thumbTarget[1]*.22,-4,4);
   thumbTarget[2]=-29;
   const thumbDir=unit([.35,.94,.27]);
   const ip=sub(thumbTarget,mul(thumbDir,lengths[21]+9.9));
@@ -215,5 +265,5 @@ export function solvePose(pose) {
       for(let k=0;k<3;k++)xyz[3*i+k]+=w*(p[k]+m[0][k]*v[0]+m[1][k]*v[1]+m[2][k]*v[2]);
     }
   }
-  return {xyz,joints,hot,keys};
+  return {xyz,joints,hot,keys,pressure:pose.pressure};
 }

@@ -1,6 +1,6 @@
 import {store, prefs} from './ui.js';
 import {PREF, noteName, OPEN_MIDI} from './theory.js';
-import {fingerings, hasWrittenFingers} from './digitacion.js';
+import {fingerings, hasWrittenFingers, scoreArpeggios} from './digitacion.js';
 
 import {planHands} from './apoyos.js';
 
@@ -15,6 +15,7 @@ function digitAt(event,i) {
 // La digitación se calcula al abrir la vista y al cambiar la secuencia,
 // nunca en cada fotograma. Cada renglón respeta sus indicaciones.
 export function suggest(events,options={}){
+  events=scoreArpeggios(events,options);
   const plan=[];
   const append=(seq,opts)=>{
     const prescribed=hasWrittenFingers(seq,opts);
@@ -50,7 +51,7 @@ export function bindHand(button,events=[],options={}){
     if(!active)return;
     const object=typeof value==='object'&&value!=null;
     let index=object?events.indexOf(value):value;
-    if(object && index<0 && value.notes?.length) {
+    if(object && index<0 && value.notes?.length===1) {
       const p=value.notes[0];
       let distance=Infinity;
       events.forEach((item,k)=>{
@@ -75,7 +76,7 @@ export function bindHand(button,events=[],options={}){
     const neck=options.neck?.();
     if(!neck)return;
     const positions=notes.map((p,i)=>({...p,d:fingers[i],name:p.name||(p.f==null?'':noteName(PREF[(OPEN_MIDI[p.s]+p.f)%12],prefs.notation))}));
-    const ok=neck.hand({notes:positions,plan,inferred:!!inferred,rest:event?.rest},exit,lead);
+    const ok=neck.hand({notes:positions,plan,chordName:event?.chordName,inferred:!!inferred,rest:event?.rest},exit,lead);
     if(ok===false){exit();return;}
     preparing=lead>0;
     if(!preparing)prevKey=key;

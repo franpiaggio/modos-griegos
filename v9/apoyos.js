@@ -1,7 +1,7 @@
 // Una digitación describe qué suena. El plan también conserva los contactos
 // silenciosos y las posiciones de espera. Todo se calcula por frase, para
 // que recorrer la tab en pausa produzca la misma postura que escucharla.
-import {fret} from './diapason.js';
+import {fret,contact,clamp} from './diapason.js';
 
 const id=x=>String(x?.id??x??'');
 const single=notes=>notes?.length===1 ? notes[0] : null;
@@ -38,6 +38,117 @@ function chordShapes(steps) {
     i+=group.length;
   }
 }
+// Posición compartida por las cuerdas que entran en la misma apertura.
+// Se calcula sobre grupos de notas, para que una repetición o un ligado
+// no arrastre la palma. Los libres se preparan para su propio destino.
+// Coeficientes de muñeca del modelo, por dedo y por cuerda del balanceo.
+// El medio permite más extensión que el meñique.
+const wrist=[[.3,.66,.93],[.46,.82,1.04],[.32,.63,.9],[0,.18,.33]];
+const mean=a=>a.reduce((v,x)=>v+x,0)/a.length;
+function prepareAcrossStrings(groups) {
+  if(groups.length<2)return;
+  const centers=groups.map(({guide,steps})=>{
+    const contacts=guide.map(p=>contact(p.s,p.f));
+    const width=clamp(fret(guide[0].f+1)-fret(guide[0].f),17,25);
+    const xs=contacts.map(([x],i)=>x-(guide[i].d-2.5)*width);
+    const rock=steps.find(t=>t.rock)?.rock;
+    const tilt=rock?wrist[rock.d-1][rock.depth]:0;
+    return {x:mean(xs),y:mean(contacts.map(p=>p[1])),tilt};
+  });
+  // Un cambio de registro sí exige mover el pulgar. Dentro de la misma
+  // posición, repartir entre los dedos las pequeñas extensiones de traste.
+  for(let start=0;start<groups.length;){
+    let lo=Infinity,hi=-Infinity,end=start;
+    for(;end<groups.length;end++){
+      const x=centers[end].x;
+      if(Math.max(hi,x)-Math.min(lo,x)>36)break;
+      lo=Math.min(lo,x);
+      hi=Math.max(hi,x);
+    }
+    const origin=(lo+hi)/2;
+    for(let i=start;i<end;i++)centers[i].origin=origin;
+    start=end;
+  }
+  for(const [i,g] of groups.entries()){
+    const c=centers[i], prev=centers[i-1], next=centers[i+1];
+    const near=(q)=>q && Math.abs(q.x-c.x)<65?q:c;
+    // Acompañar la travesía de graves a agudas con la muñeca.
+    const y=(near(prev).y+2*c.y+near(next).y)/4;
+    const x=c.origin+.20*(clamp(near(prev).origin-c.origin,-30,30)+clamp(near(next).origin-c.origin,-30,30));
+    const tilt=Math.max(c.tilt,near(prev).tilt*.68,near(next).tilt*.68);
+    const ready=[];
+    for(let d=1;d<=4;d++){
+      if(g.guide.some(n=>n.d===d))continue;
+      const seek=sign=>{
+        for(let j=1;j<=3;j++){
+          const k=i+j*sign;
+          if(!groups[k]||Math.abs(centers[k].origin-c.origin)>53)break;
+          const n=groups[k].guide.find(n=>n.d===d);
+          if(n)return {point:contact(n.s,n.f),weight:1/j};
+        }
+      };
+      const last=seek(-1),soon=seek(1);
+      if(!last&&!soon)continue;
+      // Un dedo que acaba de soltar queda cerca de la cuerda para apagarla.
+      // Si vuelve a entrar, ya viaja hacia la nota que le toca.
+      const a=(last?.weight||0)*.68,b=soon?.weight||0;
+      const point=[0,1,2].map(k=>((last?.point[k]||0)*a+(soon?.point[k]||0)*b)/(a+b));
+      ready[d-1]={point,amount:clamp((a+b)*.95,0,1)};
+    }
+    for(const step of g.steps)step.stance={x,y,ready,tilt};
+  }
+}
+
+// Una basculación tiene una dirección física independiente del sentido
+// musical. Al volver se recorre la misma superficie en orden inverso.
+function planTravel(steps,events){
+  for(let i=1;i<steps.length;i++){
+    const d=steps[i].roll;
+    if(!d)continue;
+    const j=i-1;
+    while(steps[i+1]?.roll===d)i++;
+    const run=steps.slice(j,i+1);
+    const bass=Math.max(...run.map(p=>p.played[0].s));
+    const treble=Math.min(...run.map(p=>p.played[0].s));
+    if(bass-treble>2)continue;
+    const f=run[0].played[0].f;
+    const touch=step=>{
+      const p=[...step.played,...step.supports].find(p=>p.d===d && p.f===f && p.s>=treble && p.s<=bass);
+      if(!p || step.chord)return false;
+      step.rock={d,depth:bass-p.s};
+      return true;
+    };
+    run.forEach(touch);
+    // Conservar la cara del índice bajo un ligado de ida y vuelta.
+    for(let k=j-1;k>=0&&!starts(events[k+1]);k--)if(!touch(steps[k]))break;
+    for(let k=i+1;k<steps.length&&!starts(events[k]);k++)if(!touch(steps[k]))break;
+  }
+  let groups=[];
+  const finish=()=>{prepareAcrossStrings(groups);groups=[];};
+  for(const [i,step] of steps.entries()){
+    if(!step.played.length || (step.chord && step.base)){
+      finish();
+      continue;
+    }
+    // Am → C, por ejemplo, conserva el índice y el medio. El anular
+    // puede cambiar de cuerda sin llevarse toda la palma.
+    const last=groups.at(-1)?.steps.at(-1);
+    if(step.chord){
+      const common=last?.chord&&step.played.some(p=>
+        last.played.some(q=>p.s===q.s&&p.f===q.f&&p.d===q.d));
+      if(!common)finish();
+    }else if(last?.chord||starts(events[i])||slide(events[i]))finish();
+    if(step.guide!==groups.at(-1)?.guide)groups.push({guide:step.guide,steps:[]});
+    groups.at(-1).steps.push(step);
+  }
+  finish();
+  // Los silencios cortan la frase, pero al soltar la presión la palma
+  // sigue en el lugar de la última nota.
+  steps.forEach((step,i)=>{
+    if(!step.played.length && steps[i-1]?.stance)step.stance=steps[i-1].stance;
+  });
+}
+
 export function planHands(events,digits,options={}) {
   const exercise=id(options.exercise);
   const steps=events.map((event,k)=>{
@@ -131,9 +242,6 @@ export function planHands(events,digits,options={}) {
       }else if(n.f===prev.f && n.d===prev.d && Math.abs(n.s-prev.s)===1){
         // En un barrido la presión pasa de una cuerda a la vecina.
         step.roll=n.d;
-        const direction=Math.sign(n.s-prev.s);
-        steps[i-1].rock??={d:n.d,amount:-direction};
-        step.rock={d:n.d,amount:direction};
       }
     }else if(prev && events[i].tech==='p' && events[i].notes?.[0]?.f===0 && events[i].notes[0].s===prev.s){
       step.pull=prev.d;
@@ -146,5 +254,6 @@ export function planHands(events,digits,options={}) {
       step.base=ref?.base;
     }
   });
+  planTravel(steps,events);
   return steps;
 }
