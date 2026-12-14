@@ -1,6 +1,6 @@
 import {types,phrase,keyFor} from './musica.js'
 import {score} from './partitura.js'
-import {stage} from './escena.js?v=2'
+import {stage} from './escena.js?v=3'
 import {icon,diagram} from './iconos.js'
 import * as audio from './audio.js?v=2'
 

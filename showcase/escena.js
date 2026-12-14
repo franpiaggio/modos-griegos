@@ -104,7 +104,7 @@ export function stage(container,pick){
   function paint(pose){
     if(!g)return
     last=pose
-    drawHand(mesh,g,pose,ratio,light,mode==='xray')
+    drawHand(mesh,g,model.grip?pose:{...pose,spread:true},ratio,light,mode==='xray')
   }
   function set(k,manual=false){
     if(k===index && !manual)return

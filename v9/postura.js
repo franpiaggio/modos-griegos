@@ -191,6 +191,17 @@ export function blendPose(a,b,t){
   return {root:interpolate(a.root,b.root),keys,pressure:t<.82?a.pressure:b.pressure,bar:mix(a.bar,b.bar,ease),
     rock,depth,hot:interpolate(a.hot,b.hot,smooth((t-.64)/.36)),down:interpolate(a.down,b.down)};
 }
+// En una extensión los dedos exteriores se abren desde el nudillo.
+// Acercar la articulación intermedia al eje del dedo de forma gradual
+// deja sitio al vecino y evita forzar el plano durante un balanceo.
+function spreadPlane(pose,i,dx,dy){
+  if(!pose.spread || pose.bar || (i!==0 && i!==3))return 0;
+  const {keys,rock}=pose;
+  const pinky=i===3;
+  const space=pinky?keys[3][0]-keys[2][0]:keys[1][0]-keys[0][0];
+  const opening=pinky?smooth((dx-2)/12):smooth((-dx-18)/14)*smooth((keys[0][1]+5)/13);
+  return opening*smooth((space-17)/12)*smooth((dy-39)/11)*(1-Math.max(...rock));
+}
 export function solvePose(pose) {
   const {root,keys,hot}=pose;
   const bar=pose.bar||0, palm=palmFrame(bar);
@@ -204,13 +215,18 @@ export function solvePose(pose) {
     // Favorecer una curva continua entre ambas articulaciones. La búsqueda
     // fina evita que el nudillo salte al pasar de un ángulo discreto a otro.
     const a=lengths[j], b=lengths[j-1], distal=lengths[j-2]+ext[i];
-    const pole=[dx*.004,-.23,1];
+    const spread=spreadPlane(pose,i,dx,dy);
+    const inward=i===3?-Math.min(.29,dx*.0145):Math.min(.1,-dx*.002);
+    const pole=[mix(dx*.004,inward,spread),-.23,1];
+    const normal=spread?unit(cross(sub(goal,mcp),pole)):null;
     let best=Infinity,dir,dip,chosen;
     for(const step of [.066,.009,.0012]){
       const lo=chosen==null?-.55:Math.max(-.55,chosen-8*step);
       const hi=chosen==null?1.2:Math.min(1.2,chosen+8*step);
       for(let t=lo;t<=hi;t+=step){
-        const v=unit([clamp(dx/80,-.38,.38),Math.sin(t),-Math.cos(t)]);
+        // La última falange se flexiona en el mismo plano sin mover la yema.
+        const axis=[clamp(dx/80,-.38,.38),Math.sin(t),-Math.cos(t)];
+        const v=unit(normal?sub(axis,mul(normal,dot(axis,normal)*spread)):axis);
         const p=sub(goal,mul(v,distal)), dist=len(sub(p,mcp));
         const err=10*Math.max(0,dist-a-b+1,a-b+3-dist)+Math.abs(t-(.24+(reach-57)*.009))
           +Math.max(0,.61*(a+b)-dist)*.07;
