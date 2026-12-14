@@ -8,10 +8,14 @@ const samples = new Map()
 const active = new Set()
 let context, guitar, ready, muted = false
 
+// Adelantar sólo la descarga. El contexto se abre con el gesto de la persona.
+const buffers = new Map(roots.map(midi=>[midi,
+  fetch(url(midi)).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
+]))
 async function load(midi) {
-  const response = await fetch(url(midi))
-  if (!response.ok) throw new Error('Muestra no disponible')
-  const bytes = await response.arrayBuffer()
+  const bytes = await buffers.get(midi)
+  buffers.delete(midi)
+  if (!bytes) return
   const buffer = await context.decodeAudioData(bytes)
   // Algunos decodificadores conservan los milisegundos de silencio del MP3.
   const first = buffer.getChannelData(0).findIndex(x => Math.abs(x) > .005)

@@ -1,8 +1,8 @@
 import {types,phrase,keyFor} from './musica.js'
 import {score} from './partitura.js'
-import {stage} from './escena.js'
+import {stage} from './escena.js?v=2'
 import {icon,diagram} from './iconos.js'
-import * as audio from './audio.js'
+import * as audio from './audio.js?v=2'
 
 const $=id=>document.getElementById(id)
 const all=selector=>Array.from(document.querySelectorAll(selector))
@@ -89,6 +89,7 @@ function choose(k=0){
   $('position').replaceChildren(...model.positions.map((v,i)=>new Option(v.label,i,false,i===pos)))
   $('rootText').textContent=model.key.root.name
   $('typeText').textContent=model.type.label.toLowerCase()
+  $('typeText').parentElement.classList.toggle('long',model.type.label.length>15)
   $('positionText').textContent=model.positions[pos].label
   $('position').parentElement.hidden=kind==='chord'
   $('tones').hidden=kind==='chord'
@@ -269,7 +270,7 @@ $('ab').onclick=()=>{
     loop=true;ended=false
     display(from)
     restart()
-  }else from=to=null
+  }else{from=to=null;restart()}
   updateLoop()
 }
 $('tab').onclick=()=>{tab=true;drawScore()}
@@ -281,8 +282,11 @@ $('back').onclick=()=>jump(model.events.findIndex(e=>e.bar===first-pageSize()))
 $('forward').onclick=()=>jump(model.events.findIndex(e=>e.bar===first+pageSize()))
 $('help').onclick=()=>$('guide').showModal()
 $('close').onclick=()=>$('guide').close()
-$('guide').onclick=e=>{if(e.target===$('guide')&&e.clientX<$('guide').getBoundingClientRect().left)$('guide').close()}
+$('guide').onclick=e=>{if(e.target!==$('guide'))return
+  const r=$('guide').getBoundingClientRect()
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('guide').close()}
 document.addEventListener('keydown',e=>{
+  if(e.code==='Space'&&e.target.matches('button:focus-visible'))return
   if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||$('guide').open||e.target.matches('input,select'))return
   if(e.code==='Space'&&!e.repeat){e.preventDefault();toggle()}
   else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();move(e.key==='ArrowRight'?1:-1)}

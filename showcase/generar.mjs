@@ -11,6 +11,6 @@ const pattern=/["']\.\.\/v8\/samples\/nylon\/["']\s*\+\s*midi\s*\+\s*["']\.mp3["
 if(!pattern.test(js))throw Error('No se encontraron las muestras')
 const code='const nylon='+JSON.stringify(samples)+';\n'+js.replace(pattern,'nylon[midi]')
 const html=read('index.html')
-  .replace('<link rel="stylesheet" href="estilo.css">',()=>'<style>/* '+read('Inter-LICENSE.txt')+' */\n'+css+'</style>')
-  .replace('<script type="module" src="app.js"></script>',()=>'<script>\n'+code+'\n</script>')
+  .replace(/<link rel="stylesheet" href="estilo.css[^"]*">/,()=>'<style>/* '+read('Inter-LICENSE.txt')+' */\n'+css+'</style>')
+  .replace(/<script type="module" src="app.js[^"]*"><\/script>/,()=>'<script>\n'+code+'\n</script>')
 writeFileSync(process.argv[2]||'Diapason.html',html)

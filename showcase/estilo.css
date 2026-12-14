@@ -45,6 +45,8 @@ nav button:hover{background:transparent!important;color:var(--text)}
 .title{min-width:0;font-size:clamp(24px,2.45vw,34px);font-weight:680;letter-spacing:-.057em;line-height:1.18;padding:6px 4px;gap:7px}
 .title:first-child{margin-left:-4px;flex:none}
 .choose span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#typeText{white-space:normal;overflow:visible;text-align:left;text-wrap:balance}
+.title:has(#typeText){flex-shrink:1}
 .title .down{color:var(--muted);stroke-width:2.5;width:19px;height:19px}
 .position{border:var(--border);border-radius:11px;padding-inline:13px;margin-left:12px;background:var(--paper);font-size:13px;flex:none}
 .position .strings{width:17px;color:var(--muted)}
@@ -59,19 +61,20 @@ nav button:hover{background:transparent!important;color:var(--text)}
 #voicings button[aria-pressed=true]{background:var(--soft)}
 .panel{background:var(--paper);border:var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:0 3px 7px #21140004,0 1px 2px #21140004}
 .viewer{position:relative;isolation:isolate}
-#stage{position:relative;height:clamp(282px,min(29vw,41svh),435px);cursor:grab;touch-action:none;user-select:none;overflow:hidden}
+#stage{position:relative;isolation:isolate;height:clamp(282px,min(29vw,41svh),435px);cursor:grab;touch-action:none;user-select:none;overflow:hidden}
 #stage.moving{cursor:grabbing}
 canvas,.overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-canvas+canvas{filter:drop-shadow(1px 6px 7px #24130842)}
+canvas+canvas{z-index:3;filter:drop-shadow(1px 6px 7px #24130842)}
 .marker,.string{position:absolute;transform:translate(-50%,-50%);line-height:1;display:flex;align-items:center;justify-content:center;color:white}
 button.marker{pointer-events:auto;min-height:0;padding:0;width:var(--dot);height:var(--dot);border-radius:50%;font-size:calc(var(--dot)*.6);font-weight:780;z-index:2}
 button.marker:not(:disabled):active{transform:translate(-50%,-50%) scale(.94)}
 .marker i,.marker b{font-style:normal;display:flex;align-items:center;justify-content:center;border-radius:50%}
-.marker i{width:88%;height:88%;font-size:.89em;color:#fff9edce;background:#21160ca1;border:1px solid #fff6e989}
+.marker i{opacity:.81;width:88%;height:88%;font-size:.89em;color:#fff9ed;background:#21160ca1;border:1px solid #fff6e989}
 .marker b{display:none}
 .marker:is(.on,.held) i{display:none}
 .marker:is(.on,.held) b{display:flex;width:100%;height:100%;background:#fff5df;color:#2b180e;border:1.6px solid;box-shadow:0 0 0 1.2px #fff1e7a8,0 1px 4px #0005}
-.marker.on{z-index:3}
+.marker.held,.marker.on,.string{z-index:4}
+.marker:focus-visible,.marker:hover{z-index:5}
 .marker.on b{background:#ff9a60;box-shadow:0 0 0 1.2px #ffd2ab,0 1px 4px #0007}
 .string{height:var(--string);font-size:calc(var(--string)*.7);font-weight:680;gap:4px;width:36px;border-radius:5px;background:#171513e6;font-variant-numeric:tabular-nums}
 .string b{font-weight:470;color:#eee6d6}
@@ -133,7 +136,7 @@ button.marker:not(:disabled):active{transform:translate(-50%,-50%) scale(.94)}
 #paper .digit{fill:var(--muted);font-size:12px;font-weight:535}
 #paper .cursor{fill:transparent}
 #paper .looped .cursor{fill:var(--wash)}
-#paper .selected .cursor{fill:var(--soft);opacity:.8}
+#paper .selected .cursor{fill:var(--soft);opacity:.65}
 #paper .selected{color:var(--hot)}
 #paper .selected .fret{stroke:var(--soft);font-weight:760}
 #paper .selected .digit{fill:currentColor;font-weight:775}
@@ -201,9 +204,10 @@ dialog a{color:inherit}
 }
 @media(max-width:600px){
   body{--radius:15px}
+  .title.long{font-size:clamp(16px,4.8vw,21px)}
   .tools .icon{width:18px}.top{padding-top:6px}
   .lens{flex-wrap:wrap;justify-content:space-between;padding:5px 9px;gap:0}
-  #stage{height:clamp(222px,59vw,264px)}#readout{font-size:12px;gap:6px}
+  #stage{height:clamp(207px,57vw,264px)}#readout{font-size:12px;gap:6px}
   #readout b{height:24px;min-width:24px;font-size:13px;padding-inline:6px}
   #readout strong{font-size:13px}#readout span{padding-left:6px}
   .camera .choose span,.camera .down{display:none}.camera>*{padding:0 6px;min-height:33px}
@@ -228,3 +232,23 @@ dialog a{color:inherit}
   #voicings{gap:1px}.loops button,.sound button{width:31px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+@media(max-height:750px) and (min-width:901px){
+  .top{height:55px}
+  .exercise{min-height:69px;padding-block:5px}
+  #stage{height:clamp(245px,38svh,282px)}
+  .transport{min-height:60px;padding-block:7px}
+  #play{height:45px;width:45px}
+  .sheet{margin-top:10px;padding-block:9px 6px}
+  .lens{bottom:10px}
+}
+@media(max-width:600px){
+  .lens{min-height:45px}
+  #readout{flex:1;min-width:0}
+  #readout strong{white-space:nowrap}
+  .camera{flex:none}
+  .marker:is(.on,.held) b{border-width:1px;box-shadow:0 0 0 .8px #ffd2ab}
+  .marker i{font-size:.95em;width:94%;height:94%}
+  #voicings button{min-height:57px}
+  .sheet{margin-top:9px}
+}

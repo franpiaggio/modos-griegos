@@ -1,4 +1,4 @@
-import {handGeometry,drawNeck,clamp} from '../v9/diapason.js'
+import {handGeometry,drawNeck,clamp,contact} from '../v9/diapason.js'
 import {planHands} from '../v9/apoyos.js'
 import {placement,blendPose} from '../v9/postura.js'
 import {drawHand} from '../v9/volumen.js'
@@ -14,7 +14,7 @@ export function stage(container,pick){
   const image=neck.getContext('2d'), mesh=hand.getContext('2d')
   let angle,turn,front,drag,mode='front',light=true,left=false
   let model,poses,targets,g,low,high,ratio,index=0,dirty=false,stamp=''
-  let tween=0,previous=null,last=null
+  let tween=0,previous=null,last=null,glideFrame
 
   function camera(value=mode){
     mode=value
@@ -35,14 +35,22 @@ export function stage(container,pick){
     }))
     if(p.grip){
       const chord=placement(p.grip,low)
-      poses=p.events.map(()=>chord)
+      poses=p.events.map(event=>{
+        if(event.notes.length>1)return chord
+        const n=event.notes[0]
+        // La cejilla queda colocada. Sólo se mueve el acento de color.
+        const hot=chord.hot.map((down,i)=>n.d===i+1?1:down*.12)
+        const pressure=chord.pressure.slice()
+        if(chord.bar && n.d===1)pressure[0]=[contact(n.s,n.f)[1]]
+        return {...chord,hot,pressure}
+      })
     }else{
       const plans=planHands(p.events,p.events.map(e=>e.notes.map(n=>n.d)))
       poses=p.events.map((e,i)=>placement(e.notes,low,plans[i]))
     }
     previous=null
     index=k
-    camera(mode)
+    resize()
   }
 
   function resize(){
@@ -60,9 +68,10 @@ export function stage(container,pick){
     }
     image.setTransform(dpr,0,0,dpr,0,0)
     drawNeck(image,g,light)
-    const size=clamp(g.sy*7.1,14,23)
+    const separation=Math.abs(g.point(2,low)[1]-g.point(1,low)[1])
+    const size=clamp(Math.min(g.sy*7.1,separation+.3),11,23)
     overlay.style.setProperty('--dot',size+'px')
-    overlay.style.setProperty('--string',clamp(Math.abs(g.point(2,low)[1]-g.point(1,low)[1])*.92,10,17)+'px')
+    overlay.style.setProperty('--string',clamp(separation*.92,10,17)+'px')
     const at=([x,y])=>' style="left:'+x+'px;top:'+y+'px"'
     let html=''
     for(const t of targets.values()){
@@ -104,14 +113,15 @@ export function stage(container,pick){
     previous=manual&&!reduce.matches&&!model.grip?last:null
     tween=performance.now()
     stamp=''
-    if(previous)requestAnimationFrame(glide)
-    else if(!model.grip)paint(poses[index])
+    cancelAnimationFrame(glideFrame)
+    if(previous)glideFrame=requestAnimationFrame(glide)
+    else paint(poses[index])
   }
   function glide(){
     if(!previous)return
     const t=clamp((performance.now()-tween)/130,0,1)
     paint(blendPose(previous,poses[index],t))
-    if(t<1)requestAnimationFrame(glide)
+    if(t<1)glideFrame=requestAnimationFrame(glide)
     else previous=null
   }
   function prepare(next,t){
@@ -150,6 +160,7 @@ export function stage(container,pick){
     const btn=e.target.closest('button')
     if(btn)pick(+btn.dataset.pick)
   })
+  camera(mode)
   new ResizeObserver(resize).observe(container)
   return {load,camera,set,prepare,settle,mirror(value){left=value;resize()},light(value){light=value;resize()}}
 }
