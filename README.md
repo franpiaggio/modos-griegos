@@ -109,3 +109,15 @@ La v8 toma la app de la v7 y reemplaza el contenido por el programa completo **P
 - **Información**: solo las escalas y los arpegios del programa. La pentatónica mixolidia es la del autor: pentatónica menor más la 3ra mayor.
 - **Inicio**: todos los pilares están abiertos desde el principio; el desafío (o las tareas, en el Pilar 5 y el proyecto final) marca cada uno como completado. Cada pilar se abre en la sección donde quedó, y la lista muestra por cuál sección vas. El Pilar 5 aparece al costado del camino, con acceso directo a Técnica. Los logros quedan plegados en una línea.
 - El progreso de la v8 se guarda aparte (`v8.` en localStorage).
+
+## Versión 9 (`v9/`): práctica guiada y mano 3D
+
+https://franpiaggio.github.io/modos-griegos/v9/
+
+El programa en 37 lecciones que abren en una práctica sobre el diapasón, con las tablaturas revisadas, el mástil en 3D, una mano articulada que muestra los apoyos y un buscador. Detalle en [`v9/README.md`](v9/README.md).
+
+## Versión 10 (`v10/`): la v9 con el aspecto de la v8
+
+https://franpiaggio.github.io/modos-griegos/v10/
+
+Todo el contenido y las funciones de la v9 con la estética de la v8. En Teoría, cada ejemplo suena como pidió el autor: escalas y acordes a piano sin pedal, el acorde como pad para improvisar, y las bases con metrónomo y piano. Detalle en [`v10/README.md`](v10/README.md).

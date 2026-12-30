@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Material del programa Pilares: que los buscadores no la indexen ni sigan sus enlaces -->
+<meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
+<title>Pilares – Visualización del diapasón</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Programa Pilares: visualización del diapasón de la guitarra. Pentatónicas, acordes, arpegios, sistema tonal, modos griegos, técnica y extensiones.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400&family=Inter:wght@400;500;600;700&family=Oswald:wght@300;700&family=Questrial&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="app.css?v=e098a0aa49ca">
+<link rel="stylesheet" href="shell.css?v=256986d4f9cd">
+<link rel="stylesheet" href="teoria.css?v=211e843a784a">
+<link rel="stylesheet" href="tecnica.css?v=f68cf29f0639">
+<link rel="stylesheet" href="polish.css?v=34223b88eb5f">
+<link rel="stylesheet" href="capitulos.css?v=a5bab0a4472c">
+<link rel="stylesheet" href="pilares.css?v=db048126f18f">
+<link rel="stylesheet" href="comun.css?v=21d026aea4e8">
+<link rel="stylesheet" href="lectura.css?v=7e572dc34d93">
+<link rel="stylesheet" href="taller.css?v=7274ab82aec3">
+<link rel="stylesheet" href="laboratorio.css?v=b835fab57530">
+<link rel="stylesheet" href="biblioteca.css?v=6e26263889ad">
+<link rel="stylesheet" href="estudio.css?v=3240ea13499d">
+<link rel="stylesheet" href="practica.css?v=df9e78d2dce3">
+<link rel="stylesheet" href="tema.css?v=469cc186bb19">
+<link rel="stylesheet" href="tema-estudio.css?v=e794e8df88b6">
+<link rel="stylesheet" href="mastil.css?v=cee21180f125">
+<link rel="stylesheet" href="explorar.css?v=ceec6023e63a">
+<link rel="stylesheet" href="anclajes.css?v=537c0852e6c7">
+<link rel="stylesheet" href="reproductor.css?v=c82053ae3013">
+<link rel="stylesheet" href="recorrido.css?v=3f08ba9a1a06">
+<link rel="stylesheet" href="mano.css?v=e8b2930cf196">
+<link rel="stylesheet" href="aspecto.css?v=7f55302bd50d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2212%22 fill=%22%231E1E1E%22/%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header class="top">
+  <a class="brand" href="#/capitulos" aria-label="Pilares, inicio"><b>Pilares</b><span>Visualización del diapasón</span></a>
+  <nav class="tabs" aria-label="Secciones">
+    <span class="tab-ind" aria-hidden="true"></span>
+    <a href="#/capitulos" data-sec="capitulos"><i data-ico="capitulos"></i><span>Programa</span></a>
+    <a href="#/info" data-sec="info"><i data-ico="info"></i><span>Biblioteca</span></a>
+    <a href="#/teoria" data-sec="teoria"><i data-ico="teoria"></i><span>Teoría</span></a>
+    <a href="#/tecnica" data-sec="tecnica"><i data-ico="tecnica"></i><span>Técnica</span></a>
+  </nav>
+  <a id="trialExit" class="trial-exit" href="?#/capitulos" hidden aria-label="Salir del modo de prueba"><span>Prueba</span> Salir</a>
+  <button class="ib find-btn" id="searchBtn" aria-label="Buscar en Pilares" title="Buscar (Ctrl o ⌘ + K)" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></button>
+  <button class="ib hand-btn" id="handBtn" aria-label="Guitarra en mano" aria-pressed="false" title="Guitarra en mano: pantalla encendida, letra grande y avance con pedal"><i data-ico="guitarra"></i><span class="hb-t">Guitarra en mano</span></button>
+  <button class="ib" id="setBtn" aria-label="Configuración" title="Configuración" aria-haspopup="dialog" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+  </button>
+</header>
+
+<main id="main" tabindex="-1">
+<!-- ============ CAPÍTULOS: ruta de estudio con desafíos y logros ============ -->
+<section class="view" id="v-capitulos" hidden></section>
+
+<!-- ============ INFORMACIÓN BÁSICA: escalas y arpegios en 7 (o 5) posiciones ============ -->
+<section class="view" id="v-info" hidden>
+  <div class="lib">
+  <aside class="lib-nav" id="libNav" aria-label="Escalas y arpegios">
+    <div class="ln-head"><b>Biblioteca</b><button class="ib sm" id="navClose" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="seg" role="tablist" id="kindSeg">
+      <button role="tab" data-kind="escala">Escalas</button>
+      <button role="tab" data-kind="arpegio">Arpegios</button>
+    </div>
+    <div class="ln-list" id="types"></div>
+  </aside>
+  <div class="lib-main">
+  <div class="bar">
+    <button class="nav-btn" id="pickBtn" aria-controls="libNav" aria-expanded="false" aria-label="Elegir escala o arpegio">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    </button>
+    <div class="lib-title"><h1 id="pickName">Do Jónico</h1><p class="lib-sub" id="pickKind">Escala mayor y sus modos</p></div>
+    <div class="tools">
+      <button class="ib" id="playBtn" aria-label="Reproducir (espacio)" title="Reproducir (espacio)">
+        <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+        <svg class="i-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>
+      </button>
+      <div class="zoom" role="group" aria-label="Tamaño">
+        <button class="ib sm" id="zoomOut" aria-label="Achicar (−)" title="Achicar (−)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+        <button class="zv" id="zoomVal" title="Ajustar al ancho">100%</button>
+        <button class="ib sm" id="zoomIn" aria-label="Agrandar (+)" title="Agrandar (+)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
+      </div>
+      <button class="ib" id="infoBtn" aria-label="Ficha: fórmula, notas y uso" title="Ficha: fórmula, notas y uso" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+      </button>
+    </div>
+    <div class="roots-row"><span class="rr-lbl">Tónica</span><div class="roots" id="roots" role="group" aria-label="Tónica"></div></div>
+    <nav class="variants" id="variants" aria-label="Variantes"></nav>
+  </div>
+
+  <div class="stage" id="stage">
+    <p class="hint-m" id="hintM">Tocá una posición para verla en grande</p>
+    <div class="lock-card" id="lockCard" hidden></div>
+    <div class="info-card" id="infoCard" hidden></div>
+    <div class="paper" id="paper"></div>
+    <p class="hint">Tocá una posición para verla en grande · <kbd>Espacio</kbd> reproduce · <kbd>1</kbd>–<kbd>7</kbd> abre una posición · <kbd>[</kbd><kbd>]</kbd> variante</p>
+  </div>
+  </div>
+  </div>
+
+  <section class="focus" id="focus" tabindex="-1" hidden aria-modal="true" role="dialog" aria-labelledby="focusTitle">
+    <div class="focus-top">
+      <button class="ib" id="fPrev" aria-label="Posición anterior (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+      <div class="focus-title"><b id="focusTitle">Posición 1</b><span id="focusSub"></span></div>
+      <button class="ib" id="fNext" aria-label="Posición siguiente (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+      <div class="zoom fz" role="group" aria-label="Tamaño de la posición">
+        <button class="ib sm" id="fzOut" aria-label="Achicar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+        <button class="ib sm" id="fzIn" aria-label="Agrandar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
+      </div>
+      <div class="dl-wrap">
+        <button class="ib" id="dlBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Exportar esta posición" title="Exportar esta posición"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg></button>
+        <div class="dl-menu" id="dlMenu" role="menu" hidden>
+          <button role="menuitem" data-fmt="png">Imagen PNG <small>alta resolución</small></button>
+          <button role="menuitem" data-fmt="svg">SVG <small>vectorial, editable</small></button>
+          <button role="menuitem" data-fmt="pdf">PDF <small>solo esta posición</small></button>
+        </div>
+      </div>
+      <button class="ib close" id="fClose" aria-label="Cerrar (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <nav class="variants in-f" id="fVariants" aria-label="Variantes"></nav>
+    <div class="focus-body" id="focusBody"></div>
+    <div class="dots" id="fDots" role="tablist" aria-label="Posiciones"></div>
+  </section>
+
+  <div class="player" id="player" hidden>
+    <button class="pbtn" id="pPlay" aria-label="Reproducir / detener">
+      <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+      <svg class="i-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>
+    </button>
+    <label class="pos-sel">Posición <select id="pPos" aria-label="Posición a reproducir"></select></label>
+    <div class="bpm" role="group" aria-label="Tempo">
+      <button class="ib sm" id="bpmDown" aria-label="Más lento"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+      <span><b id="bpmVal">80</b> bpm</span>
+      <button class="ib sm" id="bpmUp" aria-label="Más rápido"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
+    </div>
+    <div class="mini-seg" role="group" aria-label="Dirección" id="dirSeg">
+      <button data-dir="up" title="Ascendente">↑</button>
+      <button data-dir="down" title="Descendente">↓</button>
+      <button data-dir="both" title="Ida y vuelta">↑↓</button>
+    </div>
+    <button class="toggle" id="loopBtn" aria-pressed="false" title="Repetir">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>
+    </button>
+    <button class="ib sm close" id="pClose" aria-label="Cerrar reproductor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+</section>
+
+<!-- ============ EJERCITACIÓN TEÓRICA ============ -->
+<section class="view" id="v-teoria" hidden></section>
+
+<!-- ============ EJERCITACIÓN TÉCNICA ============ -->
+<section class="view" id="v-tecnica" hidden></section>
+</main>
+
+<dialog id="finder" aria-label="Buscar en Pilares">
+  <div class="find-input"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+  <input type="search" id="query" aria-label="Buscar" placeholder="Buscar en Pilares" autocomplete="off" autofocus>
+  <button class="ib sm" data-dismiss aria-label="Cerrar búsqueda">✕</button></div>
+  <div id="findScopes" role="group" aria-label="Filtrar por tipo"></div>
+  <div class="find-meta"><span id="findCount" role="status"></span><select id="findPillar" aria-label="Filtrar por pilar" hidden></select></div>
+  <div id="findResults"></div>
+</dialog>
+<!-- Configuración (global) -->
+<div class="sheet-pop settings" id="settings" role="dialog" aria-label="Configuración" hidden>
+  <header class="settings-head"><b>Configuración</b><button class="ib sm" id="closeSettings" aria-label="Cerrar configuración">✕</button></header>
+  <div class="row"><span>Nombres de notas</span>
+    <div class="seg" data-set="notation"><button data-v="latin">Do Re Mi</button><button data-v="english">C D E</button></div></div>
+  <div class="row"><span>Sonido</span>
+    <div class="seg" data-set="sound"><button data-v="nylon">Guitarra criolla (nylon)</button><button data-v="acero">Acústica (acero)</button></div></div>
+  <div class="row"><span>Tónica</span>
+    <div class="seg" data-set="tonic"><button data-v="negra">Negra</button><button data-v="color">Color por tipo</button></div></div>
+  <div class="row"><span>Etiquetas en el diagrama</span>
+    <div class="seg" data-set="labels"><button data-v="finger">Dedos</button><button data-v="note">Notas</button><button data-v="interval">Intervalos</button></div></div>
+  <div class="row"><span>Mástil completo</span>
+    <div class="seg" data-set="neck"><button data-v="on">Mostrar</button><button data-v="off">Ocultar</button></div></div>
+  <div class="row"><span>Guitarra en mano</span>
+    <div class="seg" data-set="mano"><button data-v="off">Apagado</button><button data-v="on">Encendido</button></div>
+    <small class="note">Agranda la letra y los botones e intenta mantener la pantalla encendida. Pasá de lección con las flechas o con un pedal de pasar páginas.</small></div>
+  <div class="row trial-row"><a id="trialSwitch" href="?prueba=1#/capitulos">Probar sin guardar</a><small class="note">En modo de prueba, los avances se descartan al salir o recargar.</small></div>
+  <div class="row only-info"><span>Exportar</span>
+    <div class="exp"><button class="plain" id="printBtn">Hoja completa (PDF)</button><button class="plain" id="zipBtn">Cada posición por separado (ZIP)</button></div>
+    <small class="note">Para exportar una sola posición, abrila y usá el botón de descarga.</small></div>
+  <small class="note">Muestras de guitarra de MusyngKite, vía <a href="https://github.com/gleitz/midi-js-soundfonts" target="_blank" rel="noopener noreferrer">midi-js-soundfonts</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a></small>
+  <small class="note">Piano: Salamander Grand Piano V3, de <a href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noopener noreferrer">Alexander Holm</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a></small>
+  <p class="foot kbd-hint">Atajos en la Biblioteca <kbd>Espacio</kbd> reproducir · <kbd>←</kbd><kbd>→</kbd> posición · <kbd>1</kbd>–<kbd>7</kbd> ampliar · <kbd>[</kbd><kbd>]</kbd> variante · <kbd>+</kbd><kbd>−</kbd> tamaño · <kbd>Esc</kbd> cerrar</p>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "./apoyos.js": "./apoyos.js?v=f0c6fafa43ac",
+    "./audio.js": "./audio.js?v=28e961629723",
+    "./buscar.js": "./buscar.js?v=0bfa6776cb3a",
+    "./capitulos.js": "./capitulos.js?v=5cf424d5d826",
+    "./diapason.js": "./diapason.js?v=627d5cd64af9",
+    "./digitacion.js": "./digitacion.js?v=9e5ec31b3370",
+    "./explorar.js": "./explorar.js?v=d81cba3c0ab5",
+    "./export.js": "./export.js?v=9efbef81a7ac",
+    "./figuras.js": "./figuras.js?v=f4e9c4b34f05",
+    "./guitar.js": "./guitar.js?v=c39eed54cf38",
+    "./hoja.js": "./hoja.js?v=80c30ba2a364",
+    "./hojas.js": "./hojas.js?v=ce56953d36c0",
+    "./icons.js": "./icons.js?v=cae4916ac76b",
+    "./illus.js": "./illus.js?v=441f615bcb19",
+    "./info-sheet.js": "./info-sheet.js?v=d8a52c8d9a17",
+    "./laboratorio.js": "./laboratorio.js?v=d518ccab3f10",
+    "./lecciones.js": "./lecciones.js?v=95003540587f",
+    "./lente.js": "./lente.js?v=c2ec3dfcc2cb",
+    "./lib.js": "./lib.js?v=9e6f11cf5fd5",
+    "./logros.js": "./logros.js?v=845baec139d6",
+    "./malla.js": "./malla.js?v=d12eb29a7526",
+    "./mano.js": "./mano.js?v=f3936fec0e96",
+    "./mastil.js": "./mastil.js?v=8a6b94b9bfda",
+    "./material.js": "./material.js?v=650322c56a21",
+    "./motion.js": "./motion.js?v=f23cdde1ff4f",
+    "./panorama.js": "./panorama.js?v=a2e14803bc82",
+    "./pilares-gen.js": "./pilares-gen.js?v=8171e7e2641e",
+    "./pilares-view.js": "./pilares-view.js?v=aa38541d7a32",
+    "./pilares.js": "./pilares.js?v=701af0507345",
+    "./portada.js": "./portada.js?v=d35415b290cb",
+    "./postura.js": "./postura.js?v=2630d62ad24e",
+    "./preview.js": "./preview.js?v=0a0a4a305066",
+    "./render.js": "./render.js?v=acff9c98f018",
+    "./taller.js": "./taller.js?v=a44df1a6d633",
+    "./tecnica-chords.js": "./tecnica-chords.js?v=11cfdbf68c00",
+    "./tecnica-ejercicios.js": "./tecnica-ejercicios.js?v=451109a66de0",
+    "./tecnica-metro.js": "./tecnica-metro.js?v=66cf1e2a6598",
+    "./tecnica-tab.js": "./tecnica-tab.js?v=496751133519",
+    "./tecnica-vi.js": "./tecnica-vi.js?v=801ae0abcaf9",
+    "./tecnica.js": "./tecnica.js?v=c31fff03308a",
+    "./teoria-engine.js": "./teoria-engine.js?v=bd2d0294ec28",
+    "./teoria-gen.js": "./teoria-gen.js?v=35ce64e3f0e1",
+    "./teoria.js": "./teoria.js?v=7f101a26466e",
+    "./theory.js": "./theory.js?v=0dbefbc6435c",
+    "./ui.js": "./ui.js?v=ecfc460b28cd",
+    "./visor.js": "./visor.js?v=347e2f8c108a",
+    "./viz.js": "./viz.js?v=2bbe196b7e9f",
+    "./volumen.js": "./volumen.js?v=c6f8cbe2908c"
+  }
+}
+</script>
+<script type="module" src="main.js?v=74abda350f1c"></script>
+</body>
+</html>
