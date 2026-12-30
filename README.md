@@ -116,6 +116,12 @@ https://franpiaggio.github.io/modos-griegos/v9/
 
 El programa en 37 lecciones que abren en una práctica sobre el diapasón, con las tablaturas revisadas, el mástil en 3D, una mano articulada que muestra los apoyos y un buscador. Detalle en [`v9/README.md`](v9/README.md).
 
+## Versión 9 revisada (`v9-revisada/`): el programa igual a los documentos del autor
+
+https://franpiaggio.github.io/modos-griegos/v9-revisada/
+
+Los 35 incisos con los títulos, el orden y el texto de Teté, uno por pantalla. La Biblioteca usa las notas y los dedos de sus hojas, la Teoría pregunta solo lo que explica el programa y la Técnica tiene los ejercicios del Pilar 5. Es la página ya armada, en un solo `index.html`; las muestras de guitarra las toma de `v8/samples/`.
+
 ## Versión 10 (`v10/`): la v9 con el aspecto de la v8
 
 https://franpiaggio.github.io/modos-griegos/v10/
